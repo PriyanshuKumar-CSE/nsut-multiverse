@@ -1,0 +1,107 @@
+import type { FinishedMission } from './mission-rules';
+
+// What the player has earned, and how it is saved. No Phaser here.
+
+const AURA = { firstWin: 500, repeatWin: 100, loss: -300 } as const;
+
+export interface Progress {
+  readonly aura: number;
+  /** Missions won at least once. Each one unlocks its Character Card. */
+  readonly won: readonly string[];
+  /** The ids of the Titles unlocked in each Mission. */
+  readonly titles: Readonly<Record<string, readonly string[]>>;
+}
+
+export const NEW_PROGRESS: Progress = { aura: 0, won: [], titles: {} };
+
+export interface Reward {
+  /** Everything earned so far, including this. */
+  readonly progress: Progress;
+  readonly auraChange: number;
+  readonly isNewCard: boolean;
+  readonly isNewTitle: boolean;
+}
+
+/** Works out what a finished Mission earns. */
+export function reward(before: Progress, missionId: string, result: FinishedMission): Reward {
+  const won = result.outcome === 'win';
+  const isNewCard = won && !before.won.includes(missionId);
+  const auraChange = !won ? AURA.loss : isNewCard ? AURA.firstWin : AURA.repeatWin;
+
+  const { titleId } = result;
+  const known = before.titles[missionId] ?? [];
+  const isNewTitle = titleId !== undefined && !known.includes(titleId);
+
+  return {
+    auraChange,
+    isNewCard,
+    isNewTitle,
+    progress: {
+      aura: before.aura + auraChange,
+      won: isNewCard ? [...before.won, missionId] : before.won,
+      titles: isNewTitle ? { ...before.titles, [missionId]: [...known, titleId] } : before.titles,
+    },
+  };
+}
+
+/** Shows a change of Aura with its sign, such as +500 or −300. */
+export function formatAura(change: number): string {
+  if (change === 0) return '0';
+  return `${change > 0 ? '+' : '−'}${Math.abs(change)}`;
+}
+
+const SAVE_NAME = 'nsut-multiverse:progress';
+
+type DeviceStorage = Pick<Storage, 'getItem' | 'setItem'>;
+
+/** Keeps progress on the device, or in memory if the device refuses. */
+export class ProgressStore {
+  #memory: Progress = NEW_PROGRESS;
+
+  constructor(private readonly storage: DeviceStorage) {}
+
+  read(): Progress {
+    try {
+      return parseProgress(this.storage.getItem(SAVE_NAME));
+    } catch {
+      return this.#memory;
+    }
+  }
+
+  record(missionId: string, result: FinishedMission): Reward {
+    const earned = reward(this.read(), missionId, result);
+    this.#memory = earned.progress;
+    try {
+      this.storage.setItem(SAVE_NAME, JSON.stringify(earned.progress));
+    } catch {
+      // Kept in memory instead, so the player can carry on.
+    }
+    return earned;
+  }
+}
+
+function parseProgress(text: string | null): Progress {
+  if (text === null) return NEW_PROGRESS;
+  try {
+    const saved: unknown = JSON.parse(text);
+    return isProgress(saved) ? saved : NEW_PROGRESS;
+  } catch {
+    return NEW_PROGRESS;
+  }
+}
+
+function isProgress(saved: unknown): saved is Progress {
+  if (typeof saved !== 'object' || saved === null) return false;
+  const { aura, won, titles } = saved as Partial<Progress>;
+  return (
+    Number.isFinite(aura) &&
+    isTextList(won) &&
+    typeof titles === 'object' &&
+    titles !== null &&
+    !Array.isArray(titles) &&
+    Object.values(titles).every(isTextList)
+  );
+}
+
+const isTextList = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === 'string');

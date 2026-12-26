@@ -3,6 +3,7 @@ import { playableMission } from './dimensions';
 import { PLAYER_ORIGIN, PLAYER_TEXTURE, drawCampus, makePlayerPicture } from './hub-art';
 import { HUB, PLAYER_FEET, besidePortal, portalAt, walls } from './hub-map';
 import { missions } from './missions';
+import { playerProgress } from './player-progress';
 import { addMovement } from './movement';
 import { SCREEN } from './screen';
 import { showing } from './showing';
@@ -19,13 +20,13 @@ export class HubScene extends Phaser.Scene {
     super('hub');
   }
 
-  /** `from` is the Dimension the player has just left, if any. */
-  create({ from }: { from?: string }): void {
+  /** The player appears at `at`, or beside the Portal of the Dimension they came `from`. */
+  create({ from, at }: { from?: string; at?: { x: number; y: number } }): void {
     this.entering = false;
     drawCampus(this);
 
     makePlayerPicture(this);
-    const start = besidePortal(from);
+    const start = at ?? besidePortal(from);
     this.player = this.physics.add
       .sprite(start.x, start.y, PLAYER_TEXTURE)
       .setOrigin(PLAYER_ORIGIN.x, PLAYER_ORIGIN.y)
@@ -44,20 +45,36 @@ export class HubScene extends Phaser.Scene {
     this.cameras.main.centerOn(start.x, start.y);
 
     this.direction = addMovement(this);
-    const howToMove = this.sys.game.device.input.touch ? 'Drag a finger, or use arrow keys, to walk' : 'Arrow keys or WASD to walk';
-    this.add
-      .text(SCREEN.width / 2, 14, `${howToMove}. Step into a Portal.`, {
+    const howToMove = this.sys.game.device.input.touch ? 'Drag, or use arrow keys, to walk' : 'Arrow keys or WASD to walk';
+    this.addLabel(SCREEN.width / 2, SCREEN.height - 12, `${howToMove}. Step into a Portal.`, 18).setOrigin(0.5, 1);
+
+    const { aura } = playerProgress.read();
+    this.addLabel(12, 12, `Aura ${aura}`, 26).setColor('#ffd84d');
+
+    const openCollection = () => {
+      this.scene.start('collection', { at: { x: this.player.x, y: this.player.y } });
+    };
+    this.addLabel(SCREEN.width - 12, 12, 'Cards and Titles (C)', 24)
+      .setOrigin(1, 0)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', openCollection);
+    this.input.keyboard?.addKey('C').on('down', openCollection);
+
+    showing(this, { scene: 'hub', aura: String(aura) });
+  }
+
+  /** Text that stays in place while the camera moves. */
+  private addLabel(x: number, y: number, text: string, size: number): Phaser.GameObjects.Text {
+    return this.add
+      .text(x, y, text, {
         fontFamily: 'monospace',
-        fontSize: '20px',
+        fontSize: `${size}px`,
         color: '#ffffff',
         backgroundColor: '#160c2ecc',
-        padding: { x: 12, y: 6 },
+        padding: { x: 12, y: 10 },
       })
-      .setOrigin(0.5, 0)
       .setScrollFactor(0)
       .setDepth(1000);
-
-    showing(this, { scene: 'hub' });
   }
 
   override update(time: number): void {

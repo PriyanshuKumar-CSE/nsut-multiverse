@@ -65,6 +65,7 @@ describe('finishing a Mission', () => {
     expect(onFinish).toHaveBeenCalledWith({
       outcome: 'win',
       score: 700,
+      titleId: 'won',
       title: 'Samosa Supremacy',
       reason: 'You were fast.',
     });

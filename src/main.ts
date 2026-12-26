@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { CollectionScene } from './core/collection-scene';
 import { HowToPlayScene } from './core/how-to-play-scene';
 import { HubScene } from './core/hub-scene';
 import { addMissionScenes } from './core/missions';
@@ -19,7 +20,14 @@ const game = new Phaser.Game({
   },
   physics: { default: 'arcade' },
   input: { activePointers: 2 }, // one finger to walk, one to press a button
-  scene: [TitleScene, HubScene, UnderConstructionScene, HowToPlayScene, ResultScene],
+  scene: [
+    TitleScene,
+    HubScene,
+    CollectionScene,
+    UnderConstructionScene,
+    HowToPlayScene,
+    ResultScene,
+  ],
 });
 
 game.events.once(Phaser.Core.Events.READY, () => addMissionScenes(game));
