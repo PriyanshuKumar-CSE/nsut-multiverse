@@ -17,6 +17,8 @@ export class MissionListScene extends Phaser.Scene {
       this,
       missions
         .filter((mission) => mission.status === 'playable')
+        // The sample stays first, where the browser tests expect it.
+        .sort((a, b) => Number(b.id === 'sample') - Number(a.id === 'sample'))
         .map((mission, index) => ({
           label: mission.name,
           x: SCREEN.width / 2 + (index % 2 === 0 ? -215 : 215),
