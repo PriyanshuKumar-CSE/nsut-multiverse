@@ -1,6 +1,6 @@
 // The rules of the Mission. No Phaser here, so they can be tested without opening the game.
 
-export type Stage = 1 | 2 | 3;
+import type { Stage } from '../../core/mission';
 
 export interface Lecture {
   readonly stage: Stage;

@@ -3,7 +3,7 @@ import { addMenu } from './menu';
 import type { MissionInfo } from './mission';
 import type { FinishedMission } from './mission-rules';
 import { playMission } from './missions';
-import { SCREEN } from './screen';
+import { MENU_COLUMNS } from './screen';
 import { showing } from './showing';
 import { addCentredText } from './text';
 
@@ -20,10 +20,10 @@ export class ResultScene extends Phaser.Scene {
     addCentredText(this, 325, `Score: ${result.score} / 1000`, 28);
 
     addMenu(this, [
-      { label: 'Retry', x: SCREEN.width / 2 - 215, y: 440, onChoose: () => playMission(this, mission) },
+      { label: 'Retry', x: MENU_COLUMNS.left, y: 440, onChoose: () => playMission(this, mission) },
       {
         label: 'Leave',
-        x: SCREEN.width / 2 + 215,
+        x: MENU_COLUMNS.right,
         y: 440,
         onChoose: () => this.scene.start('mission-list'),
       },

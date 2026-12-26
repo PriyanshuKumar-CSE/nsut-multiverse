@@ -57,6 +57,7 @@ export abstract class MissionScene extends Phaser.Scene {
     this.isDemo = isDemo;
     this.startStage = isDemo ? mission.demoStage : 1;
     this.#run = new MissionRun(mission, (result: FinishedMission) => {
+      this.sound.stopAll(); // sound belongs to the whole game, so it would play on
       this.scene.start('result', { mission, result });
     });
   }

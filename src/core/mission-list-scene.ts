@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { addMenu } from './menu';
 import { missions } from './missions';
-import { SCREEN } from './screen';
+import { MENU_COLUMNS } from './screen';
 import { showing } from './showing';
 import { addCentredText } from './text';
 
@@ -17,11 +17,11 @@ export class MissionListScene extends Phaser.Scene {
       this,
       missions
         .filter((mission) => mission.status === 'playable')
-        // The sample stays first, where the browser tests expect it.
+        // The sample stays first, where the browser tests expect it. Goes away with this list.
         .sort((a, b) => Number(b.id === 'sample') - Number(a.id === 'sample'))
         .map((mission, index) => ({
           label: mission.name,
-          x: SCREEN.width / 2 + (index % 2 === 0 ? -215 : 215),
+          x: index % 2 === 0 ? MENU_COLUMNS.left : MENU_COLUMNS.right,
           y: 150 + Math.floor(index / 2) * 76,
           onChoose: () => this.scene.start('how-to-play', { mission }),
         })),

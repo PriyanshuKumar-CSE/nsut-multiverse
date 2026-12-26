@@ -8,7 +8,7 @@ const canteen: MissionInfo = {
   status: 'playable',
   howToPlay: 'Serve the queue, then grab the samosa.',
   demoStage: 3,
-  card: { name: 'The Chai Oracle', line: 'Two minutes away.', image: 'card.png' },
+  card: { name: 'The Chai Oracle', line: 'Two minutes away.', image: 'assets/missions/canteen/card.png' },
   titles: { won: 'Samosa Supremacy', late: 'Bro Came Late' },
   scene: class {} as unknown as MissionInfo['scene'],
 };
@@ -21,7 +21,11 @@ describe('finding Missions', () => {
   it('finds every Mission folder', () => {
     const found = readMissions({
       ...folder('canteen', canteen),
-      ...folder('hostel', { ...canteen, id: 'hostel' }),
+      ...folder('hostel', {
+        ...canteen,
+        id: 'hostel',
+        card: { ...canteen.card, image: 'assets/missions/hostel/card.png' },
+      }),
     });
     expect(found.map((mission) => mission.id)).toEqual(['canteen', 'hostel']);
   });
@@ -34,6 +38,11 @@ describe('finding Missions', () => {
     ['an unknown status', { ...canteen, status: 'done' }, 'canteen: status must be "playable" or "teaser"'],
     ['a demo stage that does not exist', { ...canteen, demoStage: 4 }, 'canteen: demoStage must be 1, 2 or 3'],
     ['an incomplete card', { ...canteen, card: { name: 'x', line: 'y' } }, 'canteen: card.image is missing'],
+    [
+      "another Mission's card picture",
+      { ...canteen, card: { ...canteen.card, image: 'assets/missions/sample/card.svg' } },
+      'canteen: card.image must start with "assets/missions/canteen/"',
+    ],
     ['no titles', { ...canteen, titles: {} }, 'canteen: titles needs at least one Title'],
     ['an empty title', { ...canteen, titles: { won: '' } }, 'canteen: titles.won is missing'],
     ['no scene', { ...canteen, scene: undefined }, 'canteen: scene must be your scene class'],

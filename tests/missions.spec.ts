@@ -1,11 +1,11 @@
 import type { Page } from '@playwright/test';
-import { SCREEN } from '../src/core/screen';
+import { MENU_COLUMNS, SCREEN } from '../src/core/screen';
 import { expect, test } from './game-test';
 
-const RETRY = { x: 265, y: 440 };
-const LEAVE = { x: 695, y: 440 };
+const RETRY = { x: MENU_COLUMNS.left, y: 440 };
+const LEAVE = { x: MENU_COLUMNS.right, y: 440 };
 const CENTRE = { x: SCREEN.width / 2, y: 430 };
-const FIRST_MISSION = { x: 265, y: 150 };
+const FIRST_MISSION = { x: MENU_COLUMNS.left, y: 150 };
 
 test.beforeEach(async ({ page }) => {
   // The test moves the clock itself, so a whole Mission takes moments.
@@ -49,6 +49,11 @@ async function playUntilResult(page: Page, act: () => Promise<void>): Promise<vo
   await expectFreshStart(page);
   for (let turn = 0; turn < 250; turn++) {
     if ((await game(page).getAttribute('data-scene')) === 'result') break;
+    await act();
+    await page.clock.runFor(70);
+  }
+  // Still mashing: this must not skip the result.
+  for (let extra = 0; extra < 6; extra++) {
     await act();
     await page.clock.runFor(70);
   }

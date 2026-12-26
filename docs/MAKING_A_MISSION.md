@@ -15,7 +15,7 @@ mkdir -p public/assets/missions/canteen
 cp public/assets/missions/sample/card.svg public/assets/missions/canteen/
 ```
 
-If you already have a `logic.ts`, don't copy the whole folder. Copy only `index.ts`, `scene.ts` and `CREDITS.md` into yours.
+If you already have a `logic.ts`, don't copy the whole folder. Copy only `index.ts`, `scene.ts` and `CREDITS.md` into yours. Then, in `scene.ts`, replace the sample's imports and gameplay with your own before you run the game, because they use the sample's rules.
 
 ## 2. Fill in `index.ts`
 
@@ -40,11 +40,15 @@ Keep Phaser out of this file. It should only answer questions like "is the playe
 
 The game shows your instructions before the Mission and the result screen after it, so don't build those.
 
+**Don't write a `constructor`.** Your Mission doesn't need one.
+
 **For timers,** use `this.time`, or the `delta` given to `update()`. Never use `setTimeout` or `Date.now()`.
 
 **For keys,** use `this.input.keyboard?.addKey('SPACE').on('down', ...)`, and add a touch control that does the same thing.
 
 **For art,** load files in `preload()` with a path like `assets/missions/canteen/samosa.png`. Don't start the path with `/`, or it will break on the live site. Start each name with your folder, such as `this.load.image('canteen-samosa', ...)`, so it can't clash with someone else's.
+
+**For sound,** load and play it as usual. The core stops all sound when you call `finish()`.
 
 ## 5. Check it and send it
 

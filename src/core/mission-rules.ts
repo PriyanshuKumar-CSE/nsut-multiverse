@@ -43,6 +43,10 @@ function findProblems(folder: string, info: unknown): string[] {
   needText('card.name', card?.name);
   needText('card.line', card?.line);
   needText('card.image', card?.image);
+  const artFolder = `assets/missions/${folder}/`;
+  if (card?.image && !card.image.startsWith(artFolder)) {
+    problems.push(`card.image must start with "${artFolder}"`);
+  }
   const titleList = Object.entries(titles ?? {});
   if (titleList.length === 0) problems.push('titles needs at least one Title');
   for (const [titleId, text] of titleList) needText(`titles.${titleId}`, text);

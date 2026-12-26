@@ -8,20 +8,28 @@ export interface MenuItem {
 }
 
 const BUTTON = { width: 400, height: 56 } as const;
-/** Stops a tap or key press left over from a Mission choosing something by accident. */
-const IGNORE_INPUT_MS = 400;
+/** A menu waits for a pause this long, so mashing a button in a Mission can't choose something. */
+const QUIET_MS = 400;
 
 /** Buttons that work by touch, mouse, or arrow keys with Enter or Space. */
 export function addMenu(scene: Phaser.Scene, items: MenuItem[]): void {
   let selected = 0;
-  let ready = false;
-  scene.time.delayedCall(IGNORE_INPUT_MS, () => {
-    ready = true;
+  let state: 'waiting' | 'ready' | 'chosen' = 'waiting';
+  const quiet = scene.time.addEvent({
+    delay: QUIET_MS,
+    callback: () => {
+      state = 'ready';
+    },
   });
+  const keepWaiting = () => {
+    if (state === 'waiting') quiet.elapsed = 0;
+  };
+  scene.input.on('pointerdown', keepWaiting);
+  scene.input.keyboard?.on('keydown', keepWaiting);
 
   const choose = (index: number) => {
-    if (!ready) return;
-    ready = false;
+    if (state !== 'ready') return;
+    state = 'chosen';
     items[index]?.onChoose();
   };
 
@@ -52,6 +60,14 @@ export function addMenu(scene: Phaser.Scene, items: MenuItem[]): void {
   onKey('LEFT', () => select(selected - 1));
   onKey('DOWN', () => select(selected + 1));
   onKey('RIGHT', () => select(selected + 1));
-  onKey('ENTER', () => choose(selected));
-  onKey('SPACE', () => choose(selected));
+
+  // Choosing on release means the key is never still held when the next scene starts.
+  for (const name of ['ENTER', 'SPACE']) {
+    let pressedHere = false;
+    onKey(name, () => {
+      pressedHere = state === 'ready';
+    })?.on('up', () => {
+      if (pressedHere) choose(selected);
+    });
+  }
 }

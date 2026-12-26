@@ -11,7 +11,12 @@ export const missions: readonly MissionInfo[] = readMissions(
 const sceneKey = (mission: MissionInfo) => `mission:${mission.id}`;
 
 export function addMissionScenes(game: Phaser.Game): void {
-  for (const mission of missions) game.scene.add(sceneKey(mission), mission.scene);
+  for (const mission of missions) {
+    const scene = new mission.scene();
+    // Replaces any key a Mission chose itself, so names can't clash or go missing.
+    scene.sys.settings.key = sceneKey(mission);
+    game.scene.add(sceneKey(mission), scene);
+  }
 }
 
 /** Leaves the current scene and plays a Mission from the beginning. */
