@@ -15,7 +15,8 @@ const WALKING_SPEED = 210;
 export class HubScene extends Phaser.Scene {
   private player!: Phaser.Physics.Arcade.Sprite;
   private direction!: () => Phaser.Math.Vector2;
-  private entering = false;
+  /** True once another scene has been chosen, so two can't start together. */
+  private leaving = false;
 
   constructor() {
     super('hub');
@@ -23,7 +24,7 @@ export class HubScene extends Phaser.Scene {
 
   /** The player appears at `at`, or beside the Portal of the Dimension they came `from`. */
   create({ from, at }: { from?: string; at?: { x: number; y: number } }): void {
-    this.entering = false;
+    this.leaving = false;
     drawCampus(this);
 
     makePlayerPicture(this);
@@ -46,13 +47,14 @@ export class HubScene extends Phaser.Scene {
     this.cameras.main.centerOn(start.x, start.y);
 
     this.direction = addMovement(this);
-    const howToMove = this.sys.game.device.input.touch ? 'Drag, or use arrow keys, to walk' : 'Arrow keys or WASD to walk';
-    this.addLabel(SCREEN.width / 2, SCREEN.height - 12, `${howToMove}. Step into a Portal.`, 18).setOrigin(0.5, 1);
+    if (!from && !at) this.showHowToMove();
 
     const { aura } = playerProgress.read();
     this.addLabel(12, 12, `Aura ${formatAura(aura)}`, 26).setColor('#ffd84d');
 
     const openCollection = () => {
+      if (this.leaving) return;
+      this.leaving = true;
       this.scene.start('collection', { at: { x: this.player.x, y: this.player.y } });
     };
     this.addLabel(SCREEN.width - 12, 12, 'Cards and Titles (C)', 24)
@@ -64,6 +66,14 @@ export class HubScene extends Phaser.Scene {
     showing(this, { scene: 'hub', aura: String(aura) });
   }
 
+  /** Only on arrival, because it would cover the player beside the lowest Portals. */
+  private showHowToMove(): void {
+    const howToMove = this.sys.game.device.input.touch
+      ? 'Drag, or use arrow keys, to walk'
+      : 'Arrow keys or WASD to walk';
+    this.addLabel(SCREEN.width / 2, SCREEN.height - 12, `${howToMove}. Step into a Portal.`, 18).setOrigin(0.5, 1);
+  }
+
   /** Text that stays in place while the camera moves. */
   private addLabel(x: number, y: number, text: string, size: number): Phaser.GameObjects.Text {
     return this.add
@@ -72,14 +82,14 @@ export class HubScene extends Phaser.Scene {
         fontSize: `${size}px`,
         color: '#ffffff',
         backgroundColor: '#160c2ecc',
-        padding: { x: 12, y: 10 },
+        padding: { x: 14, y: 13 },
       })
       .setScrollFactor(0)
       .setDepth(1000);
   }
 
   override update(time: number): void {
-    if (this.entering) return;
+    if (this.leaving) return;
 
     const direction = this.direction();
     this.player.setVelocity(direction.x * WALKING_SPEED, direction.y * WALKING_SPEED);
@@ -89,7 +99,7 @@ export class HubScene extends Phaser.Scene {
 
     const portal = portalAt(this.player);
     if (portal) {
-      this.entering = true;
+      this.leaving = true;
       const mission = playableMission(portal.id, missions);
       if (mission) this.scene.start('how-to-play', { mission });
       else this.scene.start('under-construction', { dimension: portal });

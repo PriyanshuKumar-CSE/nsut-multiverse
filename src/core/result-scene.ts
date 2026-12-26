@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { DIMENSIONS } from './dimensions';
 import { addMenu } from './menu';
 import type { MissionInfo } from './mission';
 import type { FinishedMission } from './mission-rules';
@@ -32,7 +33,8 @@ export class ResultScene extends Phaser.Scene {
       30,
       won ? '#7df9c9' : '#ff7a8a',
     );
-    if (earned.isNewCard) {
+    // The sample isn't a Dimension, so it has no place in the collection.
+    if (earned.isNewCard && DIMENSIONS.some(({ id }) => id === mission.id)) {
       addCentredText(this, 385, `New Character Card: ${mission.card.name}`, 26, '#ffd84d');
     }
 

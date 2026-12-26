@@ -1,4 +1,4 @@
-import { SCREEN } from '../src/core/screen';
+import { MENU_COLUMNS, SCREEN } from '../src/core/screen';
 import { expect, test } from './game-test';
 import { game, openGame, press, tap, waitFor } from './play';
 
@@ -48,9 +48,9 @@ test.describe('on a touch screen', () => {
     await waitFor(page, 'hub');
     await tap(page, { x: SCREEN.width - 60, y: 34 });
     await waitFor(page, 'collection:cards');
-    await tap(page, { x: 265, y: 495 });
+    await tap(page, { x: MENU_COLUMNS.left, y: 495 });
     await waitFor(page, 'collection:titles');
-    await tap(page, { x: 695, y: 495 });
+    await tap(page, { x: MENU_COLUMNS.right, y: 495 });
     await waitFor(page, 'hub');
   });
 });

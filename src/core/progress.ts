@@ -60,25 +60,27 @@ type DeviceStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
 /** Keeps progress on the device, or in memory if the device refuses. */
 export class ProgressStore {
-  #memory: Progress = NEW_PROGRESS;
+  /** Progress the device has refused to save. */
+  #unsaved?: Progress;
 
   constructor(private readonly storage: DeviceStorage) {}
 
   read(): Progress {
+    if (this.#unsaved) return this.#unsaved;
     try {
       return parseProgress(this.storage.getItem(SAVE_NAME));
     } catch {
-      return this.#memory;
+      return NEW_PROGRESS;
     }
   }
 
   record(missionId: string, result: FinishedMission): Reward {
     const earned = reward(this.read(), missionId, result);
-    this.#memory = earned.progress;
     try {
       this.storage.setItem(SAVE_NAME, JSON.stringify(earned.progress));
+      this.#unsaved = undefined;
     } catch {
-      // Kept in memory instead, so the player can carry on.
+      this.#unsaved = earned.progress;
     }
     return earned;
   }

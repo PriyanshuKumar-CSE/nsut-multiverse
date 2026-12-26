@@ -61,14 +61,14 @@ export class CollectionScene extends Phaser.Scene {
   }
 
   private showCards({ won }: Progress): void {
-    const count = DIMENSIONS.filter(({ id }) => won.includes(id)).length;
+    const unlocked = missions.filter(({ id }) => won.includes(id));
+    const count = DIMENSIONS.filter(({ id }) => unlocked.some((mission) => mission.id === id)).length;
     addCentredText(this, 40, `CHARACTER CARDS ${count}/${DIMENSIONS.length}`, 34, '#ffd84d');
 
     DIMENSIONS.forEach((dimension, index) => {
       const x = COLUMN_X[index % 3] ?? 0;
       const y = 138 + Math.floor(index / 3) * 126;
-      const mission = missions.find(({ id }) => id === dimension.id);
-      this.showCard(x, y, dimension, won.includes(dimension.id) ? mission : undefined);
+      this.showCard(x, y, dimension, unlocked.find(({ id }) => id === dimension.id));
     });
   }
 

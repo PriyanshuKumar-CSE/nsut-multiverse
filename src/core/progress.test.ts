@@ -144,6 +144,24 @@ describe('saving', () => {
     expect(store.record('canteen', win).progress.aura).toBe(500);
   });
 
+  it('keeps new progress when the device is full, and saves it once there is room', () => {
+    const storage = fakeStorage('{"aura":100,"won":[],"titles":{}}');
+    let full = true;
+    const save = storage.setItem.bind(storage);
+    storage.setItem = (key, text) => {
+      if (full) throw new Error('Storage is full');
+      save(key, text);
+    };
+    const store = new ProgressStore(storage);
+
+    store.record('canteen', win);
+    expect(store.read()).toMatchObject({ aura: 600, won: ['canteen'] });
+
+    full = false;
+    store.record('canteen', win);
+    expect(new ProgressStore(storage).read()).toMatchObject({ aura: 700, won: ['canteen'] });
+  });
+
   it('lasts until the page closes when the device refuses to save', () => {
     const refuse = () => {
       throw new Error('Storage is blocked');
