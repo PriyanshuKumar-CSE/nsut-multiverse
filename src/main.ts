@@ -18,6 +18,7 @@ const game = new Phaser.Game({
     height: SCREEN.height,
   },
   physics: { default: 'arcade' },
+  input: { activePointers: 2 }, // one finger to walk, one to press a button
   scene: [TitleScene, HubScene, UnderConstructionScene, HowToPlayScene, ResultScene],
 });
 

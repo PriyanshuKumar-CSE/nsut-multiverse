@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { playableMission } from './dimensions';
 import { addMenu } from './menu';
 import { missions } from './missions';
 import { SCREEN } from './screen';
@@ -28,7 +29,7 @@ export class TitleScene extends Phaser.Scene {
   /** Goes to the Hub, or straight to one Mission if the link ends in ?mission=its-folder. */
   private play(): void {
     const wanted = new URLSearchParams(window.location.search).get('mission');
-    const mission = missions.find(({ id }) => id === wanted);
+    const mission = wanted ? playableMission(wanted, missions) : undefined;
     if (mission) this.scene.start('how-to-play', { mission });
     else this.scene.start('hub', {});
   }

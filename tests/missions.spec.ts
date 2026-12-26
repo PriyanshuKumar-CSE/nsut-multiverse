@@ -6,6 +6,7 @@ import { game, openGame, press, tap, waitFor } from './play';
 const RETRY = { x: MENU_COLUMNS.left, y: 440 };
 const LEAVE = { x: MENU_COLUMNS.right, y: 440 };
 const PLAY = { x: SCREEN.width / 2, y: 430 };
+const ANYWHERE = { x: SCREEN.width / 2, y: 300 };
 const START = { x: SCREEN.width / 2, y: 400 };
 
 test.beforeEach(async ({ page }) => {
@@ -65,7 +66,7 @@ test.describe('on a touch screen', () => {
     await waitFor(page, 'how-to-play');
     await tap(page, START);
 
-    await playUntilResult(page, () => tap(page, PLAY));
+    await playUntilResult(page, () => tap(page, ANYWHERE));
     await expect(game(page)).toHaveAttribute('data-outcome', 'win');
 
     await tap(page, RETRY);

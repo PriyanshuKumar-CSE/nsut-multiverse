@@ -48,7 +48,23 @@ The game shows your instructions before the Mission and the result screen after 
 
 **For keys,** use `this.input.keyboard?.addKey('SPACE').on('down', ...)`, and add a touch control that does the same thing.
 
-**For walking,** call `const direction = addMovement(this)` in `create()`, from `../../core/movement`. It handles arrow keys, WASD and an on-screen thumbstick. In `update()`, `direction()` gives you `x` and `y` from -1 to 1. Phaser's Arcade Physics is already switched on.
+**For walking,** use the shared controls. They handle arrow keys, WASD and an on-screen thumbstick:
+
+```ts
+import { addMovement } from '../../core/movement';
+
+// with your other variables, inside the class
+private direction!: () => Phaser.Math.Vector2;
+
+// in create()
+this.direction = addMovement(this);
+
+// in update()
+const { x, y } = this.direction(); // each from -1 to 1
+this.player.setVelocity(x * 200, y * 200);
+```
+
+Make the player with `this.physics.add.sprite(...)`. Phaser's Arcade Physics is already switched on. The player can hold the thumbstick and press one of your buttons at the same time, as long as the button uses `setInteractive()`.
 
 **For art,** load files in `preload()` with a path like `assets/missions/canteen/samosa.png`. Don't start the path with `/`, or it will break on the live site. Start each name with your folder, such as `this.load.image('canteen-samosa', ...)`, so it can't clash with someone else's.
 

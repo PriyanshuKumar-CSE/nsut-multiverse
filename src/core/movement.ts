@@ -25,7 +25,7 @@ export function addMovement(scene: Phaser.Scene): () => Phaser.Math.Vector2 {
   };
 }
 
-/** The stick rests in the corner and jumps to wherever the player touches. */
+/** The stick rests in the corner and jumps to wherever the player touches, except on buttons. */
 function addThumbstick(scene: Phaser.Scene): Phaser.Math.Vector2 {
   const direction = new Phaser.Math.Vector2();
   const isTouch = scene.sys.game.device.input.touch;
@@ -34,8 +34,19 @@ function addThumbstick(scene: Phaser.Scene): Phaser.Math.Vector2 {
   for (const part of [base, knob]) part.setScrollFactor(0).setDepth(1000).setVisible(isTouch);
 
   let finger: number | undefined;
-  scene.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-    if (finger !== undefined || !pointer.wasTouch) return;
+  const release = () => {
+    finger = undefined;
+    direction.reset();
+    base.setPosition(REST.x, REST.y);
+    knob.setPosition(REST.x, REST.y);
+  };
+  const releaseIfFinger = (pointer: Phaser.Input.Pointer) => {
+    if (pointer.id === finger) release();
+  };
+
+  scene.input.on('pointerdown', (pointer: Phaser.Input.Pointer, touched: unknown[]) => {
+    const onButton = touched.length > 0;
+    if (finger !== undefined || !pointer.wasTouch || onButton) return;
     finger = pointer.id;
     base.setPosition(pointer.x, pointer.y);
     knob.setPosition(pointer.x, pointer.y);
@@ -48,15 +59,12 @@ function addThumbstick(scene: Phaser.Scene): Phaser.Math.Vector2 {
     if (pull.length() < DEAD_ZONE) direction.reset();
     else direction.copy(reach).scale(1 / BASE_RADIUS);
   });
-  const release = (pointer: Phaser.Input.Pointer) => {
-    if (pointer.id !== finger) return;
-    finger = undefined;
-    direction.reset();
-    base.setPosition(REST.x, REST.y);
-    knob.setPosition(REST.x, REST.y);
-  };
-  scene.input.on('pointerup', release);
-  scene.input.on('pointerupoutside', release);
+  scene.input.on('pointerup', releaseIfFinger);
+  scene.input.on('pointerupoutside', releaseIfFinger);
+
+  // A paused scene never hears the finger lift, so let go now.
+  scene.events.on('pause', release);
+  scene.events.once('shutdown', () => scene.events.off('pause', release));
 
   return direction;
 }

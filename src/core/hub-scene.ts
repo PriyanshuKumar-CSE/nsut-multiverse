@@ -44,7 +44,7 @@ export class HubScene extends Phaser.Scene {
     this.cameras.main.centerOn(start.x, start.y);
 
     this.direction = addMovement(this);
-    const howToMove = this.sys.game.device.input.touch ? 'Drag to walk' : 'Arrow keys or WASD to walk';
+    const howToMove = this.sys.game.device.input.touch ? 'Drag a finger, or use arrow keys, to walk' : 'Arrow keys or WASD to walk';
     this.add
       .text(SCREEN.width / 2, 14, `${howToMove}. Step into a Portal.`, {
         fontFamily: 'monospace',
