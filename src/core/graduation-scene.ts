@@ -23,7 +23,8 @@ export class GraduationScene extends Phaser.Scene {
     this.dropConfetti();
     this.throwCap();
     addCentredText(this, 160, 'YOU GRADUATED!', 54, '#ffd84d').setFontStyle('bold');
-    addCentredText(this, 215, `Attendance: ${percent}%. The rest was a medical certificate.`, 22);
+    const excuse = percent === 100 ? 'Nobody will believe this.' : 'The rest was a medical certificate.';
+    addCentredText(this, 215, `Attendance: ${percent}%. ${excuse}`, 22);
     addCentredText(this, 265, `Final Aura: ${formatAura(progress.aura)}`, 32, '#7df9c9');
 
     const titles = bestTitles(missions, progress, 3);
