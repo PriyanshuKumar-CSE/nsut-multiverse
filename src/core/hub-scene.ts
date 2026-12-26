@@ -4,6 +4,7 @@ import { PLAYER_ORIGIN, PLAYER_TEXTURE, drawCampus, makePlayerPicture } from './
 import { HUB, PLAYER_FEET, besidePortal, portalAt, walls } from './hub-map';
 import { missions } from './missions';
 import { playerProgress } from './player-progress';
+import { formatAura } from './progress';
 import { addMovement } from './movement';
 import { SCREEN } from './screen';
 import { showing } from './showing';
@@ -49,7 +50,7 @@ export class HubScene extends Phaser.Scene {
     this.addLabel(SCREEN.width / 2, SCREEN.height - 12, `${howToMove}. Step into a Portal.`, 18).setOrigin(0.5, 1);
 
     const { aura } = playerProgress.read();
-    this.addLabel(12, 12, `Aura ${aura}`, 26).setColor('#ffd84d');
+    this.addLabel(12, 12, `Aura ${formatAura(aura)}`, 26).setColor('#ffd84d');
 
     const openCollection = () => {
       this.scene.start('collection', { at: { x: this.player.x, y: this.player.y } });

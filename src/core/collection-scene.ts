@@ -90,15 +90,15 @@ export class CollectionScene extends Phaser.Scene {
     const name = mission ? mission.card.name : dimension.sign;
     const line = mission ? mission.card.line : 'Win its Mission to unlock';
     const words = { fontFamily: 'monospace', wordWrap: { width: CARD.width - CARD.picture - 36 } };
-    const heading = this.add.text(pictureX + CARD.picture / 2 + 10, y - 48, name, {
+    const heading = this.add.text(pictureX + CARD.picture / 2 + 10, y - 52, name, {
       ...words,
       fontSize: '18px',
       fontStyle: 'bold',
       color: '#ffffff',
     });
-    this.add.text(heading.x, heading.y + heading.height + 4, line, {
+    this.add.text(heading.x, heading.y + heading.height + 2, line, {
       ...words,
-      fontSize: '15px',
+      fontSize: '14px',
       color: mission ? '#ffffff' : '#b9add6',
     });
   }

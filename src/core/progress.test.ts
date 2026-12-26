@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FinishedMission } from './mission-rules';
-import { NEW_PROGRESS, ProgressStore, formatAura, reward, type Progress } from './progress';
+import { NEW_PROGRESS, ProgressStore, formatAura, formatAuraChange, reward, type Progress } from './progress';
 
 const win: FinishedMission = {
   outcome: 'win',
@@ -54,7 +54,15 @@ describe('Aura', () => {
     [0, '0'],
     [-300, '−300'],
   ])('shows a change of %s as %s', (change, shown) => {
-    expect(formatAura(change)).toBe(shown);
+    expect(formatAuraChange(change)).toBe(shown);
+  });
+
+  it.each([
+    [500, '500'],
+    [0, '0'],
+    [-700, '−700'],
+  ])('shows a total of %s as %s', (total, shown) => {
+    expect(formatAura(total)).toBe(shown);
   });
 });
 

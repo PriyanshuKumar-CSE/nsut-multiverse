@@ -3,7 +3,7 @@ import { addMenu } from './menu';
 import type { MissionInfo } from './mission';
 import type { FinishedMission } from './mission-rules';
 import { playMission } from './missions';
-import { formatAura, type Reward } from './progress';
+import { formatAura, formatAuraChange, type Reward } from './progress';
 import { MENU_COLUMNS } from './screen';
 import { showing } from './showing';
 import { addCentredText } from './text';
@@ -28,7 +28,7 @@ export class ResultScene extends Phaser.Scene {
     addCentredText(
       this,
       335,
-      `Aura ${formatAura(earned.auraChange)} (now ${earned.progress.aura})`,
+      `Aura ${formatAuraChange(earned.auraChange)} (now ${formatAura(earned.progress.aura)})`,
       30,
       won ? '#7df9c9' : '#ff7a8a',
     );

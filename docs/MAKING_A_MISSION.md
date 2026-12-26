@@ -19,7 +19,7 @@ If you already have a `logic.ts`, don't copy the whole folder. Copy only `index.
 
 ## 2. Fill in `index.ts`
 
-Change every detail to match your brief. `id` must be the same as your folder name. Rename `SampleScene` to something like `CanteenScene`, here and in `scene.ts`.
+Change every detail to match your brief. `id` must be the same as your folder name. Your card picture should be square. Keep the card's `line` under 45 characters and each Title under 28, so they fit on screen. Rename `SampleScene` to something like `CanteenScene`, here and in `scene.ts`.
 
 Run `npm run dev` and open the link it prints. Your Mission is already behind its Portal in the Hub, because the game finds folders by itself.
 
@@ -40,7 +40,7 @@ Keep Phaser out of this file. It should only answer questions like "is the playe
 | `this.setPlayer(sprite)` | Once, if your Mission has a player character |
 | `this.finish({ ... })` | Once, when the player wins or loses |
 
-The game shows your instructions before the Mission and the result screen after it, so don't build those.
+The game shows your instructions before the Mission and the result screen after it, so don't build those. It also adds up Aura and saves Cards and Titles.
 
 **Don't write a `constructor`.** Your Mission doesn't need one.
 

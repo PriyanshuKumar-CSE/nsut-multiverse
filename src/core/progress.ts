@@ -44,10 +44,14 @@ export function reward(before: Progress, missionId: string, result: FinishedMiss
   };
 }
 
-/** Shows a change of Aura with its sign, such as +500 or −300. */
-export function formatAura(change: number): string {
-  if (change === 0) return '0';
-  return `${change > 0 ? '+' : '−'}${Math.abs(change)}`;
+/** Shows an amount of Aura, such as 500 or −300. */
+export function formatAura(aura: number): string {
+  return aura < 0 ? `−${-aura}` : String(aura);
+}
+
+/** Shows a change of Aura, such as +500 or −300. */
+export function formatAuraChange(change: number): string {
+  return change > 0 ? `+${change}` : formatAura(change);
 }
 
 const SAVE_NAME = 'nsut-multiverse:progress';
