@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
 import { HowToPlayScene } from './core/how-to-play-scene';
-import { MissionListScene } from './core/mission-list-scene';
+import { HubScene } from './core/hub-scene';
 import { addMissionScenes } from './core/missions';
 import { ResultScene } from './core/result-scene';
 import { SCREEN } from './core/screen';
 import { TitleScene } from './core/title-scene';
+import { UnderConstructionScene } from './core/under-construction-scene';
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -16,7 +17,8 @@ const game = new Phaser.Game({
     width: SCREEN.width,
     height: SCREEN.height,
   },
-  scene: [TitleScene, MissionListScene, HowToPlayScene, ResultScene],
+  physics: { default: 'arcade' },
+  scene: [TitleScene, HubScene, UnderConstructionScene, HowToPlayScene, ResultScene],
 });
 
 game.events.once(Phaser.Core.Events.READY, () => addMissionScenes(game));

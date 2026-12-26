@@ -1,10 +1,15 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
+import { DIMENSIONS } from '../core/dimensions';
 
 const folders = readdirSync(import.meta.dirname, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name);
+
+it.each(folders)('%s is a folder name from the team plan', (folder) => {
+  expect(['sample', ...DIMENSIONS.map(({ id }) => id)]).toContain(folder);
+});
 
 // A Mission still being started may have only logic.ts and its tests.
 it.each(folders)('%s has the files every Mission needs', (folder) => {
