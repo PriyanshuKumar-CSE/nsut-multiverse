@@ -15,7 +15,7 @@ export interface MissionInfo {
   /** The stage used in Demo Mode. */
   demoStage: Stage;
   card: { name: string; line: string; image: string };
-  /** Title id -> text shown to the player. */
+  /** Title id -> text shown to the player, best first. */
   titles: Record<string, string>;
   scene: new () => MissionScene;
 }

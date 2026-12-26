@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { DIMENSIONS, playableMission } from './dimensions';
-import { HUB, PLAYER_FEET, START, besidePortal, portalAt, walls } from './hub-map';
+import {
+  FINAL_PORTAL,
+  HUB,
+  PLAYER_FEET,
+  START,
+  besidePortal,
+  isAtFinalPortal,
+  portalAt,
+  walls,
+} from './hub-map';
 import type { MissionInfo } from './mission';
 
 type Point = { x: number; y: number };
@@ -64,6 +73,20 @@ describe('the Hub map', () => {
   it('uses the start when a Mission has no Portal, like the sample', () => {
     expect(besidePortal('sample')).toEqual(START);
     expect(besidePortal(undefined)).toEqual(START);
+  });
+});
+
+describe('the Final Portal', () => {
+  it('can be walked into straight up from the start', () => {
+    for (let y = START.y; y >= FINAL_PORTAL.y; y -= 5) {
+      expect(canStand({ x: START.x, y })).toBe(true);
+      expect(portalAt({ x: START.x, y })).toBeUndefined();
+    }
+    expect(isAtFinalPortal({ x: START.x, y: FINAL_PORTAL.y })).toBe(true);
+  });
+
+  it('is not where the player starts', () => {
+    expect(isAtFinalPortal(START)).toBe(false);
   });
 });
 

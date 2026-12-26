@@ -22,6 +22,9 @@ const PORTAL_BELOW_BUILDING = 82;
 const PORTAL_REACH = 30;
 const EXIT_BELOW_PORTAL = 60;
 
+/** In the middle of campus, just above where the player starts. */
+export const FINAL_PORTAL = { x: START.x, y: 345, reach: 48 } as const;
+
 const BUILDING_AT: Readonly<Record<string, Point>> = {
   hostel: { x: 160, y: 110 },
   blocks: { x: 480, y: 110 },
@@ -76,6 +79,10 @@ export function walls(): Box[] {
 /** The Portal the player is standing in, if any. */
 export function portalAt({ x, y }: Point): HubPortal | undefined {
   return PORTALS.find((portal) => Math.hypot(portal.x - x, portal.y - y) < PORTAL_REACH);
+}
+
+export function isAtFinalPortal({ x, y }: Point): boolean {
+  return Math.hypot(FINAL_PORTAL.x - x, FINAL_PORTAL.y - y) < FINAL_PORTAL.reach;
 }
 
 /** Where the player appears after leaving a Dimension. */
