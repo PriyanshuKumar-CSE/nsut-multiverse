@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
-import { HUB, PATHS, PORTALS, TREES, type HubPortal } from './hub-map';
+import type { Attendance } from './attendance';
+import { FINAL_PORTAL, HUB, PATHS, PORTALS, TREES, type HubPortal } from './hub-map';
 
 // Plain shapes until the shared art pack is chosen.
 
@@ -76,10 +77,43 @@ function drawSign(scene: Phaser.Scene, { building, sign }: HubPortal): void {
     .setOrigin(0.5);
 }
 
-function drawPortal(scene: Phaser.Scene, { x, y, colour }: HubPortal): void {
-  scene.add.circle(x, y, 32, colour, 0.35);
-  scene.add.circle(x, y, 25, 0x160c2e);
-  const swirl = scene.add.graphics({ x, y });
+/** Bigger than the others, and grey until the player has enough Attendance. */
+export function drawFinalPortal(scene: Phaser.Scene, { isEnough, playable, winsLeft }: Attendance): void {
+  const { x, y } = FINAL_PORTAL;
+  if (isEnough) {
+    drawPortal(scene, { x, y, colour: 0xffffff }, 1.3);
+  } else {
+    scene.add.circle(x, y, 40, 0x8d8d99);
+    scene.add.circle(x, y, 32, 0x4a4a55);
+    addMapText(scene, x, y, '75%', 24);
+  }
+  addMapText(scene, x, y - 58, 'FINAL PORTAL', 22);
+  const wins = winsLeft === 1 ? '1 more win' : `${winsLeft} more wins`;
+  const status = isEnough ? 'Open!' : playable === 0 ? 'Closed for now' : `Opens after ${wins}`;
+  addMapText(scene, x, y + 54, status, 18);
+}
+
+function addMapText(scene: Phaser.Scene, x: number, y: number, text: string, size: number): void {
+  scene.add
+    .text(x, y, text, {
+      fontFamily: 'monospace',
+      fontSize: `${size}px`,
+      fontStyle: 'bold',
+      color: '#ffffff',
+      stroke: '#160c2e',
+      strokeThickness: 5,
+    })
+    .setOrigin(0.5);
+}
+
+function drawPortal(
+  scene: Phaser.Scene,
+  { x, y, colour }: { x: number; y: number; colour: number },
+  scale = 1,
+): void {
+  scene.add.circle(x, y, 32, colour, 0.35).setScale(scale);
+  scene.add.circle(x, y, 25, 0x160c2e).setScale(scale);
+  const swirl = scene.add.graphics({ x, y }).setScale(scale);
   for (const turn of [0, 1, 2]) {
     const start = (turn * Math.PI * 2) / 3;
     swirl.lineStyle(5, colour).beginPath().arc(0, 0, 19, start, start + 1.4).strokePath();

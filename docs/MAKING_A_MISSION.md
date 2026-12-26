@@ -19,7 +19,7 @@ If you already have a `logic.ts`, don't copy the whole folder. Copy only `index.
 
 ## 2. Fill in `index.ts`
 
-Change every detail to match your brief. `id` must be the same as your folder name. Your card picture should be square. Keep the card's `line` under 45 characters and each Title under 28, so they fit on screen. Rename `SampleScene` to something like `CanteenScene`, here and in `scene.ts`.
+Change every detail to match your brief. `id` must be the same as your folder name. Your card picture should be square. Keep the card's `line` under 45 characters and each Title under 28, so they fit on screen. List your best Title first, because graduation shows the player's best ones. Rename `SampleScene` to something like `CanteenScene`, here and in `scene.ts`.
 
 Run `npm run dev` and open the link it prints. Your Mission is already behind its Portal in the Hub, because the game finds folders by itself.
 

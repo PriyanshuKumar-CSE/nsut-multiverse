@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
+import { attendanceOf, type Attendance } from './attendance';
 import { playableMission } from './dimensions';
-import { PLAYER_ORIGIN, PLAYER_TEXTURE, drawCampus, makePlayerPicture } from './hub-art';
-import { HUB, PLAYER_FEET, besidePortal, portalAt, walls } from './hub-map';
+import { PLAYER_ORIGIN, PLAYER_TEXTURE, drawCampus, drawFinalPortal, makePlayerPicture } from './hub-art';
+import { HUB, PLAYER_FEET, besidePortal, isAtFinalPortal, portalAt, walls } from './hub-map';
 import { missions } from './missions';
 import { playerProgress } from './player-progress';
 import { formatAura } from './progress';
@@ -14,6 +15,7 @@ const WALKING_SPEED = 210;
 /** The campus map that connects every Dimension. */
 export class HubScene extends Phaser.Scene {
   private player!: Phaser.Physics.Arcade.Sprite;
+  private attendance!: Attendance;
   private direction!: () => Phaser.Math.Vector2;
   /** True once another scene has been chosen, so two can't start together. */
   private leaving = false;
@@ -25,7 +27,10 @@ export class HubScene extends Phaser.Scene {
   /** The player appears at `at`, or beside the Portal of the Dimension they came `from`. */
   create({ from, at }: { from?: string; at?: { x: number; y: number } }): void {
     this.leaving = false;
+    const { aura, won } = playerProgress.read();
+    this.attendance = attendanceOf(missions, won);
     drawCampus(this);
+    drawFinalPortal(this, this.attendance);
 
     makePlayerPicture(this);
     const start = at ?? besidePortal(from);
@@ -49,8 +54,11 @@ export class HubScene extends Phaser.Scene {
     this.direction = addMovement(this);
     if (!from && !at) this.showHowToMove();
 
-    const { aura } = playerProgress.read();
-    this.addLabel(12, 12, `Aura ${formatAura(aura)}`, 26).setColor('#ffd84d');
+    this.addLabel(12, 12, `Aura ${formatAura(aura)}`, 24).setColor('#ffd84d');
+    this.addLabel(12, 72, `Attendance ${this.attendance.percent}%`, 24);
+    if (this.attendance.isEnough) {
+      this.addLabel(12, 132, 'The Final Portal is open!', 20).setColor('#7df9c9');
+    }
 
     const openCollection = () => {
       if (this.leaving) return;
@@ -63,7 +71,11 @@ export class HubScene extends Phaser.Scene {
       .on('pointerdown', openCollection);
     this.input.keyboard?.addKey('C').on('down', openCollection);
 
-    showing(this, { scene: 'hub', aura: String(aura) });
+    showing(this, {
+      scene: 'hub',
+      aura: String(aura),
+      attendance: `${this.attendance.won}/${this.attendance.playable}`,
+    });
   }
 
   /** Only on arrival, because it would cover the player beside the lowest Portals. */
@@ -96,6 +108,12 @@ export class HubScene extends Phaser.Scene {
     const walking = direction.lengthSq() > 0;
     this.player.setAngle(walking ? Math.sin(time / 70) * 5 : 0).setDepth(this.player.y);
     if (direction.x !== 0) this.player.setFlipX(direction.x < 0);
+
+    if (this.attendance.isEnough && isAtFinalPortal(this.player)) {
+      this.leaving = true;
+      this.scene.start('graduation');
+      return;
+    }
 
     const portal = portalAt(this.player);
     if (portal) {
