@@ -1,0 +1,85 @@
+import { DIMENSIONS, type Dimension } from './dimensions';
+
+// Where everything is in the Hub. No Phaser here, so the map can be tested by itself.
+
+interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+/** x and y are the centre. */
+export interface Box extends Point {
+  readonly width: number;
+  readonly height: number;
+}
+
+export const HUB = { width: 1280, height: 760 } as const;
+export const START: Point = { x: 640, y: 440 };
+/** The part of the player that bumps into walls. */
+export const PLAYER_FEET = { width: 24, height: 20 } as const;
+
+const BUILDING = { width: 190, height: 100 } as const;
+const PORTAL_BELOW_BUILDING = 82;
+const PORTAL_REACH = 30;
+const EXIT_BELOW_PORTAL = 60;
+
+const BUILDING_AT: Readonly<Record<string, Point>> = {
+  hostel: { x: 160, y: 110 },
+  blocks: { x: 480, y: 110 },
+  'end-sems': { x: 800, y: 110 },
+  ground: { x: 1120, y: 110 },
+  apj: { x: 160, y: 350 },
+  tnp: { x: 1120, y: 350 },
+  society: { x: 170, y: 580 },
+  canteen: { x: 640, y: 580 },
+  dod: { x: 1110, y: 580 },
+};
+
+export const PATHS: readonly Box[] = [
+  { x: 640, y: 205, width: 1160, height: 52 },
+  { x: 640, y: 445, width: 1160, height: 52 },
+  { x: 640, y: 680, width: 1160, height: 52 },
+  { x: 320, y: 442, width: 52, height: 526 },
+  { x: 960, y: 442, width: 52, height: 526 },
+];
+
+export const TREES: readonly Point[] = [
+  { x: 420, y: 320 },
+  { x: 520, y: 300 },
+  { x: 760, y: 300 },
+  { x: 860, y: 320 },
+  { x: 420, y: 560 },
+  { x: 450, y: 625 },
+  { x: 860, y: 560 },
+  { x: 830, y: 625 },
+  { x: 640, y: 270 },
+];
+const TRUNK = { width: 22, height: 16 } as const;
+
+export interface HubPortal extends Dimension, Point {
+  readonly building: Box;
+}
+
+export const PORTALS: readonly HubPortal[] = DIMENSIONS.map((dimension) => {
+  const at = BUILDING_AT[dimension.id];
+  if (!at) throw new Error(`The Hub has no building for "${dimension.id}"`);
+  return { ...dimension, x: at.x, y: at.y + PORTAL_BELOW_BUILDING, building: { ...at, ...BUILDING } };
+});
+
+/** Everything the player bumps into. */
+export function walls(): Box[] {
+  return [
+    ...PORTALS.map((portal) => portal.building),
+    ...TREES.map((tree) => ({ ...tree, ...TRUNK })),
+  ];
+}
+
+/** The Portal the player is standing in, if any. */
+export function portalAt({ x, y }: Point): HubPortal | undefined {
+  return PORTALS.find((portal) => Math.hypot(portal.x - x, portal.y - y) < PORTAL_REACH);
+}
+
+/** Where the player appears after leaving a Dimension. */
+export function besidePortal(dimensionId: string | undefined): Point {
+  const portal = PORTALS.find(({ id }) => id === dimensionId);
+  return portal ? { x: portal.x, y: portal.y + EXIT_BELOW_PORTAL } : START;
+}

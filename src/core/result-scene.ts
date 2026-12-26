@@ -25,7 +25,7 @@ export class ResultScene extends Phaser.Scene {
         label: 'Leave',
         x: MENU_COLUMNS.right,
         y: 440,
-        onChoose: () => this.scene.start('mission-list'),
+        onChoose: () => this.scene.start('hub', { from: mission.id }),
       },
     ]);
     showing(this, { scene: 'result', outcome: result.outcome });

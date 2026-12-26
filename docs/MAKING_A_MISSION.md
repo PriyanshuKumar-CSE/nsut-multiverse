@@ -21,7 +21,9 @@ If you already have a `logic.ts`, don't copy the whole folder. Copy only `index.
 
 Change every detail to match your brief. `id` must be the same as your folder name. Rename `SampleScene` to something like `CanteenScene`, here and in `scene.ts`.
 
-Run `npm run dev` and choose **Play**. Your Mission is already in the list, because the game finds folders by itself.
+Run `npm run dev` and open the link it prints. Your Mission is already behind its Portal in the Hub, because the game finds folders by itself.
+
+**To skip the walk,** add `?mission=canteen` to the end of the link, then choose **Play**. Use `?mission=sample` to see the sample.
 
 ## 3. Write the rules in `logic.ts`
 
@@ -45,6 +47,24 @@ The game shows your instructions before the Mission and the result screen after 
 **For timers,** use `this.time`, or the `delta` given to `update()`. Never use `setTimeout` or `Date.now()`.
 
 **For keys,** use `this.input.keyboard?.addKey('SPACE').on('down', ...)`, and add a touch control that does the same thing.
+
+**For walking,** use the shared controls. They handle arrow keys, WASD and an on-screen thumbstick:
+
+```ts
+import { addMovement } from '../../core/movement';
+
+// with your other variables, inside the class
+private direction!: () => Phaser.Math.Vector2;
+
+// in create()
+this.direction = addMovement(this);
+
+// in update()
+const { x, y } = this.direction(); // each from -1 to 1
+this.player.setVelocity(x * 200, y * 200);
+```
+
+Make the player with `this.physics.add.sprite(...)`. Phaser's Arcade Physics is already switched on. The player can hold the thumbstick and press one of your buttons at the same time, as long as the button uses `setInteractive()`.
 
 **For art,** load files in `preload()` with a path like `assets/missions/canteen/samosa.png`. Don't start the path with `/`, or it will break on the live site. Start each name with your folder, such as `this.load.image('canteen-samosa', ...)`, so it can't clash with someone else's.
 
