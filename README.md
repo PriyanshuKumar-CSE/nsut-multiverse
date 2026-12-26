@@ -4,7 +4,7 @@ A funny 2D browser game about NSUT life: one campus, nine absurd Dimensions.
 
 **Play:** https://priyanshukumar-cse.github.io/nsut-multiverse/
 
-**Building a Mission?** Read the [team plan](docs/TEAM_PLAN.md) first, then your own brief in section 5.
+**Building a Mission?** Read the [team plan](docs/TEAM_PLAN.md) first, then your own brief in section 5. When you're ready to code, follow [Making a Mission](docs/MAKING_A_MISSION.md).
 
 ## Start
 
@@ -55,12 +55,12 @@ npm run check
 **3. Save and upload it:**
 
 ```bash
-git add src/missions/canteen
+git add src/missions/canteen public/assets/missions/canteen
 git commit -m "Canteen: add stage 1"
 git push -u origin mission/canteen
 ```
 
-If you added art or sound, also run `git add public/assets/missions/canteen` before the commit.
+If you don't have an assets folder yet, leave out `public/assets/missions/canteen`.
 
 **4. Open a pull request.** Do this on GitHub. It can merge once the check passes and the core lead approves. Merging to `main` updates the live game.
 

@@ -1,0 +1,70 @@
+# Making a Mission
+
+Copy the sample, then replace its game with yours. Your brief and the full rules are in the [team plan](TEAM_PLAN.md), sections 4 and 5.
+
+These examples use the Canteen. Swap in your own folder name from section 2 of the team plan.
+
+## 1. Copy the sample
+
+```bash
+git switch main
+git pull
+git switch -c mission/canteen
+cp -r src/missions/sample src/missions/canteen
+mkdir -p public/assets/missions/canteen
+cp public/assets/missions/sample/card.svg public/assets/missions/canteen/
+```
+
+If you already have a `logic.ts`, don't copy the whole folder. Copy only `index.ts`, `scene.ts` and `CREDITS.md` into yours. Then, in `scene.ts`, replace the sample's imports and gameplay with your own before you run the game, because they use the sample's rules.
+
+## 2. Fill in `index.ts`
+
+Change every detail to match your brief. `id` must be the same as your folder name. Rename `SampleScene` to something like `CanteenScene`, here and in `scene.ts`.
+
+Run `npm run dev` and choose **Play**. Your Mission is already in the list, because the game finds folders by itself.
+
+## 3. Write the rules in `logic.ts`
+
+Keep Phaser out of this file. It should only answer questions like "is the player still alive?" and "what is the score?". Write its tests in `logic.test.ts` and run `npm test`.
+
+## 4. Build the game in `scene.ts`
+
+| Use this | When |
+|---|---|
+| `create()` | To set everything up. It runs again on every retry, so give every variable its starting value here |
+| `this.startStage` | To know which stage to begin with |
+| `this.stageStarted(2)` | As each stage begins, including the first |
+| `this.isDemo` | If true, finish after that one stage |
+| `this.setPlayer(sprite)` | Once, if your Mission has a player character |
+| `this.finish({ ... })` | Once, when the player wins or loses |
+
+The game shows your instructions before the Mission and the result screen after it, so don't build those.
+
+**Don't write a `constructor`.** Your Mission doesn't need one.
+
+**For timers,** use `this.time`, or the `delta` given to `update()`. Never use `setTimeout` or `Date.now()`.
+
+**For keys,** use `this.input.keyboard?.addKey('SPACE').on('down', ...)`, and add a touch control that does the same thing.
+
+**For art,** load files in `preload()` with a path like `assets/missions/canteen/samosa.png`. Don't start the path with `/`, or it will break on the live site. Start each name with your folder, such as `this.load.image('canteen-samosa', ...)`, so it can't clash with someone else's.
+
+**For sound,** load and play it as usual. The core stops all sound when you call `finish()`.
+
+## 5. Check it and send it
+
+```bash
+npm run check
+```
+
+Then open a pull request, as shown in the [README](../README.md#send-your-work). Send your first one early, even with only stage 1 working.
+
+## If something goes wrong
+
+| Problem | Fix |
+|---|---|
+| "Some Missions need fixing" | The message lists what is wrong in `index.ts` |
+| Blank screen | Open the browser console (F12) and read the first red line |
+| The title says "Untitled Student" | The `titleId` in `finish()` isn't in your `titles` |
+| It works once but not on Retry | A variable isn't reset in `create()` |
+
+The sample lasts under 30 seconds to keep it simple. Yours should last 100–150 seconds.

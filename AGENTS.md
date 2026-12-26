@@ -3,6 +3,7 @@
 Read `docs/TEAM_PLAN.md` before building anything, and use the terms in `GLOSSARY.md`.
 
 - Mission owners change only `src/missions/<folder>/` and `public/assets/missions/<folder>/`. Everything else belongs to the core lead.
+- To build a Mission, follow `docs/MAKING_A_MISSION.md` and copy the pattern in `src/missions/sample/`.
 - Use Phaser 3, not Phaser 4.
 - Never push to `main`. Work on a branch and open a pull request.
 - Before opening a pull request, run `npm run check`.

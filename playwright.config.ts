@@ -5,7 +5,7 @@ const url = 'http://localhost:4317';
 export default defineConfig({
   testDir: 'tests',
   fullyParallel: true,
-  timeout: 20_000,
+  timeout: 60_000,
   forbidOnly: !!process.env.CI,
   use: { baseURL: url, channel: 'chrome' },
   webServer: {

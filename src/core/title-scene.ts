@@ -1,5 +1,8 @@
 import Phaser from 'phaser';
+import { addMenu } from './menu';
 import { SCREEN } from './screen';
+import { showing } from './showing';
+import { addCentredText } from './text';
 
 export class TitleScene extends Phaser.Scene {
   constructor() {
@@ -7,34 +10,17 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
-    const centreX = SCREEN.width / 2;
-
-    this.add
-      .text(centreX, 215, 'NSUT: THE MULTIVERSE', {
-        fontFamily: 'monospace',
-        fontSize: '60px',
-        fontStyle: 'bold',
-        color: '#ffd84d',
-      })
-      .setOrigin(0.5);
-
-    this.add
-      .text(centreX, 285, 'BRAINROT EDITION', {
-        fontFamily: 'monospace',
-        fontSize: '30px',
-        color: '#7df9c9',
-      })
-      .setOrigin(0.5);
-
-    this.add
-      .text(centreX, 400, 'Portals opening soon. Attendance still compulsory.', {
-        fontFamily: 'monospace',
-        fontSize: '22px',
-        color: '#ffffff',
-      })
-      .setOrigin(0.5);
-
-    // Lets the browser tests see which scene is showing.
-    this.game.canvas.parentElement?.setAttribute('data-scene', 'title');
+    addCentredText(this, 190, 'NSUT: THE MULTIVERSE', 60, '#ffd84d').setFontStyle('bold');
+    addCentredText(this, 260, 'BRAINROT EDITION', 30, '#7df9c9');
+    addCentredText(this, 330, 'Attendance still compulsory.', 22);
+    addMenu(this, [
+      {
+        label: 'Play',
+        x: SCREEN.width / 2,
+        y: 430,
+        onChoose: () => this.scene.start('mission-list'),
+      },
+    ]);
+    showing(this, { scene: 'title' });
   }
 }
