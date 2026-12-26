@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Original idea documents (kept locally, not published)
+/Campus_Legends_Game_Workflow.docx
+/Draw to Survive*.pdf
+/NSUT_Game_Playbook.pdf
+/NSUT_The_Multiverse_Brainrot_Edition_Pitch.pdf

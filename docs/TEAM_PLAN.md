@@ -1,0 +1,446 @@
+# NSUT: The Multiverse (Brainrot Edition) – Team Plan
+
+**Final submission: 9 January 2027. New Missions close on the night of 4 January.**
+
+We are building a funny 2D browser game about NSUT life. You walk around a virtual campus, enter one of nine Portals, and play a short, ridiculous Mission inside.
+
+**If you own a Mission, read these three parts:** [How we work](#3-how-we-work), [Mission rules](#4-mission-rules), and your own brief in [section 5](#5-mission-briefs). Words like Hub, Dimension and Aura are defined in [GLOSSARY.md](../GLOSSARY.md).
+
+---
+
+## 1. The game
+
+1. The player enters a nickname, picks an Avatar and an optional branch. There is no login.
+2. They walk around the **Hub**, a small NSUT-inspired map with nine **Portals**. All nine are open from the start.
+3. Each Portal leads to one **Dimension** with one **Signature Mission**.
+4. Winning gives Aura, a Character Card and a Title. Losing costs Aura but still gives a funny Title. Retries are unlimited.
+5. Winning 75% of the playable Dimensions opens the **Final Portal** and a short graduation scene. With all nine playable, that means 7 wins.
+
+**The joke is always the situation, never a person.** All characters are invented. Do not use real professors, students or society names, or anyone's photo. The official NSUT logo may be used.
+
+**Avatars:** Night Owl, Procrastinator, Coder, Artist, Athlete, Social Butterfly. They only change how you look.
+
+### Scoring
+
+These are starting values. The core lead may adjust them after playtesting.
+
+| Event | Aura |
+|---|---|
+| First win of a Mission | +500 |
+| Winning it again | +100 |
+| Losing a Mission | −300 |
+| Surprise Quiz, right / wrong | +50 / −50 |
+| Escaping / failing an Attendance Police raid | +50 / −100 |
+
+Aura can go below zero.
+
+### Random Events
+
+The core runs these, so Mission owners do not build them. At most one happens per Mission, never in stage 3, and the Mission is paused during a quiz or raid.
+
+- **Surprise Quiz:** one silly question, three answers, five seconds.
+- **Potato Mode:** the player turns into a potato for ten seconds. Nothing else changes.
+- **Attendance Police raid:** tap "Present, sir!" five times in three seconds.
+
+### Not in this version
+
+GPS, live multiplayer, Branch Wars, trading, levels, XP and card rarity. Please don't add them.
+
+---
+
+## 2. Who does what
+
+Fill in the names. If there are fewer owners than Missions, take them from the top of the list.
+
+| Priority | Work | Folder name | Owner |
+|---|---|---|---|
+| – | **Core lead:** Hub, Portals, Aura, saving, result screen, Random Events, Demo Mode, leaderboard, all merges | `core` | |
+| – | **Art approver:** picks the shared art pack and approves all art | – | |
+| 1 | End Sems: Eyes on the Paper | `end-sems` | |
+| 2 | APJ: Which APJ? | `apj` | |
+| 3 | DoD: Draw to Survive | `dod` | |
+| 4 | Canteen: The Last Samosa | `canteen` | |
+| 5 | TnP: Survive the HR Interview | `tnp` | |
+| 6 | Blocks: Escape the Attendance Police | `blocks` | |
+| 7 | Society: The Deadline Is Tomorrow | `society` | |
+| 8 | Hostel: Maggi at 2 AM | `hostel` | |
+| 9 | Ground: One Last Over | `ground` | |
+
+### Dates
+
+| When | What |
+|---|---|
+| First | Core lead builds the shared core and one sample Mission. Owners start on their game logic and art straight away (see below). |
+| Until 4 Jan, night | Build Missions. |
+| 5–8 Jan | Fixes, playtesting, Demo Mode and demo practice only. No new Missions. |
+| 9 Jan | Final submission. |
+
+**Cut rule:** a Mission that can't be played from start to finish on the night of 4 January shows a funny "Under Construction" screen instead. The leaderboard is built last and follows the same rule: if it isn't ready, we show scores saved on the device.
+
+**You don't have to wait for the core.** Your `logic.ts` file doesn't depend on it, so you can write and test the rules of your Mission on day one.
+
+---
+
+## 3. How we work
+
+**Tech:** Phaser **3** (not 4), TypeScript, Vite, and Vitest for tests. The game is hosted free on GitHub Pages from a public repo.
+
+1. **Never push to `main`.** GitHub will block it.
+2. Make a branch named after your folder, such as `mission/canteen`.
+3. **Only change your own two folders:**
+   - `src/missions/<folder>/` for code
+   - `public/assets/missions/<folder>/` for art and sound
+4. Need a change in the core or a new package? Ask the core lead. Don't edit it yourself.
+5. Run `npm test` and `npm run build`, then open a pull request.
+6. It merges when the automatic checks pass and the core lead approves.
+
+**Open your first pull request early, even with only stage 1 working.** One person reviews everything, so nine finished Missions arriving on the night of 4 January will not all get in.
+
+**Never commit passwords or secret keys.** The repo is public.
+
+### Art
+
+- Use the shared art pack first. Make custom art only for your main character and NSUT landmarks.
+- Start with plain coloured rectangles. Fun first, art second.
+- Only use art, fonts and sounds that are free to reuse, and list each source in `CREDITS.md` in your code folder.
+- The art approver checks everything before it merges, so the game looks like one game.
+
+---
+
+## 4. Mission rules
+
+Every Mission must:
+
+- [ ] last **100–150 seconds** when won, split into **three stages** that get harder
+- [ ] make sense to a new player within **10 seconds**
+- [ ] work fully with **keyboard** and with **touch**
+- [ ] fit a **960 × 540** landscape screen, with buttons at least 48 px tall
+- [ ] always end in a win or a loss, and never get stuck
+- [ ] restart cleanly from stage 1, ten times in a row
+- [ ] name one stage that works alone in about 30 seconds, for **Demo Mode**
+- [ ] use text or shapes as well as colour for anything important
+
+### Files in your folder
+
+```text
+src/missions/canteen/
+  index.ts        name, instructions, card, titles (required)
+  scene.ts        drawing, input, sound (required)
+  logic.ts        rules and scoring, with no Phaser code (required)
+  logic.test.ts   tests for logic.ts (required)
+  CREDITS.md      sources of any art or sound you added
+```
+
+The core finds your folder automatically. There is no shared list to edit, so there are no merge conflicts.
+
+### How your Mission plugs in
+
+This is the agreed shape. The core will provide these types.
+
+```ts
+// src/core/mission.ts (written by the core lead; don't edit)
+export interface MissionInfo {
+  id: string;                      // same as your folder name
+  name: string;                    // "The Last Samosa"
+  status: 'playable' | 'teaser';   // the core lead sets this at the cut
+  howToPlay: string;               // one or two short sentences
+  demoStage: 1 | 2 | 3;            // the stage used in Demo Mode
+  card: { name: string; line: string; image: string };
+  titles: Record<string, string>;  // title id -> text shown to the player
+  scene: new () => MissionScene;
+}
+
+export interface MissionResult {
+  outcome: 'win' | 'lose';
+  score: number;                   // 0 to 1000
+  titleId: string;                 // a key from your titles
+  reason: string;                  // funny cause of victory or failure
+}
+
+export abstract class MissionScene extends Phaser.Scene {
+  protected startStage: 1 | 2 | 3; // 1 normally, demoStage in Demo Mode
+  protected isDemo: boolean;       // if true, finish after that one stage
+  protected setPlayer(sprite: Phaser.GameObjects.Sprite): void; // for Potato Mode
+  protected stageStarted(stage: 1 | 2 | 3): void;  // call as each stage begins
+  protected finish(result: MissionResult): void;   // call once, at the end
+}
+```
+
+- **Use `this.time` for timers**, not `setTimeout` or `Date.now()`. Otherwise your timer keeps running while a Random Event has the Mission paused.
+- Don't change Aura, save data, show a result screen or start another scene. Call `finish()` and the core does the rest.
+- If your Mission has no player character, skip `setPlayer`. The core shows a potato in the corner instead.
+
+### Tests you must write
+
+Put your rules in `logic.ts` so they can be tested without opening the game. At minimum, test:
+
+1. a perfect run wins
+2. doing nothing loses
+3. each stage's exact pass and fail limits
+4. winning and running out of time at the same moment counts as a **win**
+5. the score always stays between 0 and 1000
+
+### Prompt to start your AI tool
+
+> Read `docs/TEAM_PLAN.md` and `GLOSSARY.md`. I own the **[name]** Mission. Build only that Mission, following sections 3 and 4 and its brief in section 5. Use Phaser 3 and TypeScript. Only create or change files in `src/missions/[folder]/` and `public/assets/missions/[folder]/`. Start with `logic.ts` and its tests. Then build stage 1 with plain rectangles and stop so I can play it.
+
+Play every stage yourself before asking for the next one.
+
+---
+
+## 5. Mission briefs
+
+The numbers are starting points, so change them if your Mission is too easy, too hard or boring. Keep the main idea and the three stages. **Jokes are placeholders: if you know a better NSUT inside joke, use it.**
+
+### 5.1 End Sems – Eyes on the Paper
+
+**Idea:** Peek at the answers while the invigilator looks away. Then the Question Paper starts talking back.
+
+**Controls:** Hold Space or hold your desk to peek. In stage 3, press 1/2/3 or tap an answer.
+
+| Stage | Time | What happens |
+|---|---|---|
+| 1 | 40 s | Fill 2 answer boxes. Each needs 3 seconds of peeking in total. One invigilator walks a simple route. |
+| 2 | 45 s | Fill 2 more. The invigilator sometimes turns back, with a raised eyebrow 0.6 s before. |
+| 3, boss | 45 s | The Question Paper asks 5 absurd questions. Get 3 right. |
+
+- **Vision:** draw the invigilator's view as a striped cone. Peeking inside it for 0.4 s gives a warning and empties the current box.
+- **Lose if:** you get 3 warnings, run out of time, or get fewer than 3 boss questions right.
+- **Score:** start at 1000. Lose 150 per warning and 100 per wrong boss answer.
+- **Card:** The Question Paper, "I was set by someone who hates you."
+- **Titles:** Last-Minute Legend (win), Professional Guess Master (lost to boss), Academically Humbled (caught).
+- **Demo stage:** 1
+- **Also test:** the cone's edge, and that holding the button after a warning doesn't start a new peek.
+
+### 5.2 APJ – Which APJ?
+
+**Idea:** It's 8:59. You're a fresher, there are 11 APJ rooms, and your class keeps moving.
+
+**Controls:** Arrow keys or WASD, or an on-screen thumbstick.
+
+| Stage | Time | What happens |
+|---|---|---|
+| 1 | 40 s | A notice names your room. Find it among 11 numbered doors. |
+| 2 | 45 s | Halfway there, the class group says the room has changed. Crowds now block some corridors. |
+| 3 | 45 s | The room changes twice. Two seniors give directions, and one is lying. Get in before the lecturer does. |
+
+- **View:** top-down, with one map used for all three stages. Always show the current room number on screen.
+- **Wrong door:** costs 5 seconds and shows an awkward "Sorry, wrong class."
+- **Lose if:** time runs out, or the lecturer gets in first.
+- **Score:** 400 for winning, plus up to 200 per stage for time left.
+- **Card:** The Lost Fresher, "Bhaiya, APJ 7 kahan hai?"
+- **Titles:** Human Google Maps (win), Attended the Wrong Class (3 or more wrong doors), Certified Lost Fresher (other losses).
+- **Demo stage:** 2
+- **Also test:** a new room is never the one you're standing at, and every room can always be reached.
+
+### 5.3 DoD – Draw to Survive
+
+**Idea:** Draw anything to escape a design disaster. The game works out what you drew, and it comes to life.
+
+**Controls:** Draw with a mouse or finger. Buttons for Clear, Done, Yes and No.
+
+| Stage | Time | Disaster |
+|---|---|---|
+| 1 | 40 s | The studio is locked and your model is inside. |
+| 2 | 40 s | The projector dies during your presentation. |
+| 3, boss | 45 s | Your model breaks in front of the jury. |
+
+**How each stage works:** draw within the ink limit → the game asks "You drew a ladder, right?" → Yes plays the result. No shows its next 4 guesses and a searchable list. You get 3 drawings per stage. The timer pauses while the game is recognising or asking.
+
+**Recognition:** use DoodleNet, which runs on the player's own device and knows 345 objects. Copy its [model files](https://github.com/yining1023/doodleNet/tree/master/model-tfjs) into your assets folder so the game doesn't depend on another website. Credit DoodleNet and Google's Quick, Draw! dataset in `CREDITS.md`. Ask the core lead to add `@tensorflow/tfjs`. If the model fails to load, go straight to the searchable list.
+
+**The rules decide the result, not the AI.** Give objects traits, then match traits to results:
+
+| Trait | Example DoodleNet names | Studio door | Projector | Jury |
+|---|---|---|---|---|
+| opens | `key` | Opens. Boring, but works | – | – |
+| breaks | `hammer`, `axe`, `saw` | Breaks. Security appears | Makes it worse | "Bold. Destructive. We love it." |
+| climbs | `ladder`, `stairs` | In through the window | – | – |
+| edible | `pizza`, `donut`, `cake`, `triangle` | Guard is bribed | Audience forgets | Jury is bribed |
+| lights | `flashlight`, `candle`, `light_bulb` | – | Shadow-puppet show | – |
+| loud | `megaphone`, `trumpet` | Someone opens it to complain | You shout the slides | You shout your concept |
+| fixes | `bandage`, `paper_clip`, `nail` | – | Holds for now | Model survives |
+| arty | `paintbrush`, `picture_frame`, `camera` | – | You draw the slides | "It's a statement." |
+
+DoodleNet doesn't know samosas, so **a triangle is a samosa**. A dash, or any object without a trait, gives a funny failure.
+
+- **Lose if:** you use all 3 drawings, or time runs out.
+- **Score:** 400 for winning, plus up to 200 per stage for unused ink.
+- **Card:** The Final Jury, "But what is the *concept*?"
+- **Titles:** It's Called Design (win), Abstract Artist (3 failed drawings in one stage), Submitted at 11:59 (out of time).
+- **Demo stage:** 1
+- **Privacy:** never save or upload drawings.
+- **Also test:** all 345 names give some result, and every stage can be won in at least 5 ways.
+
+### 5.4 Canteen – The Last Samosa
+
+**Idea:** Survive the lunch rush behind the counter, then fight everyone for the last samosa.
+
+**Controls:** Tap or click. Keys 1–3 pick a ticket, Q/W/E use a station, and Space serves or grabs.
+
+| Stage | Time | What happens |
+|---|---|---|
+| 1 | 45 s | Serve 3 trays with one item each. |
+| 2 | 45 s | Serve 4 trays with two items each. |
+| 3, boss | 25 s | One samosa left. A marker slides across a bar; press while it's in the green zone. Do it 3 times before the crowd does. |
+
+- **Stations:** chai takes 3 s, momos take 5 s, and biscuits are instant. Stations can run at the same time.
+- **Wrong order:** empties that tray while its timer keeps running.
+- **Lose if:** 3 tickets expire, you miss the serving target, or the crowd gets the samosa.
+- **Score:** start at 1000. Lose 150 per expired ticket, 75 per wrong tray and 50 per missed grab.
+- **Card:** The Chai Oracle, "Your future is... two minutes away."
+- **Titles:** Samosa Supremacy (win), Bro Came Late (lost the samosa), Khulle Nahi Hain (lost in the rush).
+- **Demo stage:** 3
+- **Also test:** switching tickets never sends food to the wrong tray.
+
+### 5.5 TnP – Survive the HR Interview
+
+**Idea:** One job, three rounds, and an HR who asks impossible questions.
+
+**Controls:** 1/2/3 or tap an answer. Space or tap to speak in stage 2.
+
+| Stage | Time | What happens |
+|---|---|---|
+| 1 | 40 s | **Resume round.** 4 questions about things you clearly made up. |
+| 2 | 40 s | **Group discussion.** Everyone talks at once. Press only in the gaps, and make 4 points. |
+| 3, boss | 45 s | **HR round.** 4 absurd questions, and the HR's mood changes which answer works. |
+
+- **Confidence:** starts at 3 and carries through all stages. A bad answer or interrupting someone costs 1.
+- **Lose if:** Confidence reaches 0, or you miss a stage's target.
+- **Every answer gets a funny reaction,** including the right ones. That's the whole Mission, so spend your time on the writing.
+- **Questions:** keep them in a separate `questions.ts` so anyone can suggest more. Write at least 10 for each question round and pick at random.
+- **Score:** 400 for winning, plus 200 per Confidence left.
+- **Card:** The HR, "Where do you see yourself in five minutes?"
+- **Titles:** Placed at Last (win), We'll Get Back to You (lost to HR), Skilled in MS Word (lost earlier).
+- **Demo stage:** 3
+- **Also test:** every question has at least one good answer, and none repeats in one run.
+
+### 5.6 Blocks – Escape the Attendance Police
+
+**Idea:** The Attendance Police have spotted you. Run through the corridors and don't miss a turn.
+
+**Controls:** You run automatically. Left/right arrows or swipe to turn. Down arrow or swipe down to duck.
+
+| Stage | Time | What happens |
+|---|---|---|
+| 1 | 40 s | 6 junctions. Signs show which way is open. |
+| 2 | 40 s | 6 junctions, plus fest banners to duck under. |
+| 3, boss | 45 s | 8 faster junctions with the Attendance Police right behind you, shouting roll numbers. |
+
+- **Hearts:** you have 3 for the whole Mission. A wrong turn or a banner hit costs 1, and the Police get closer.
+- **Keep the camera simple:** cut or slide to the next corridor. Rotating it can make people dizzy.
+- **Lose if:** you run out of hearts.
+- **Score:** 400 for winning, plus 200 per heart left.
+- **Card:** The Attendance Police, "Proxy detected." The core also uses this character for raids, so share the art.
+- **Titles:** Attendance Fugitive (win), Proxy Exposed (lost to boss), 74.9% (lost earlier).
+- **Demo stage:** 3
+- **Also test:** a turn pressed slightly early still counts, and one mistake never costs 2 hearts.
+
+### 5.7 Society – The Deadline Is Tomorrow
+
+**Idea:** A "10-minute task" becomes 40 tasks and a WhatsApp group that never sleeps.
+
+**Controls:** Tap or click. Arrow keys to select, Enter to clear.
+
+| Stage | Time | What happens |
+|---|---|---|
+| 1 | 40 s | Task cards pile up. Tap to clear them. Big tasks need 3 taps. |
+| 2 | 45 s | "Quick call?" pop-ups cover the screen until you close them. |
+| 3, boss | 45 s | **The Unread WhatsApp Group.** Clear 30 spam messages, but don't clear anything marked IMPORTANT. |
+
+- **Unread count:** starts at 20 and carries through all stages. New cards add 1, and clearing removes 1.
+- **Clearing an IMPORTANT message:** adds 10 unread.
+- **Lose if:** unread reaches 99, or you don't clear 30 in stage 3.
+- **Score:** 1000 minus 10 for each unread message left at the end.
+- **Card:** The Coordinator, "Guys, small update."
+- **Titles:** Left the Group (win), 99+ (too many unread), Seen at 3 AM (lost to boss).
+- **Demo stage:** 3
+- **Also test:** unread never goes below 0, and IMPORTANT messages are marked with text, not just colour.
+
+### 5.8 Hostel – Maggi at 2 AM
+
+**Idea:** You're hungry, it's 2 AM, and the warden hears everything.
+
+**Controls:** Arrow keys or thumbstick to move. Hold Space or the button to cook or hide.
+
+| Stage | Time | What happens |
+|---|---|---|
+| 1 | 35 s | Tiptoe around the dark room for the kettle, Maggi and water. Creaky tiles make noise. |
+| 2 | 45 s | Hold to heat the kettle. Release when footsteps get close, or the whistle gives you away. |
+| 3, boss | 40 s | Hostel mates smell it. Tap to give each a bite before they shout, and hold to hide the kettle when the warden opens the door. |
+
+- **Noise:** runs from 0 to 100 and drops slowly when you're quiet.
+- **Footsteps:** show them on screen as well as playing the sound, since many people play on mute.
+- **Lose if:** noise reaches 100, the warden sees the kettle, or time runs out.
+- **Score:** 1000 minus 5 for each point of your highest noise level.
+- **Card:** The Warden, "Whose kettle is this?"
+- **Titles:** 2 AM Masterchef (win), Kettle Confiscated (caught), Slept Hungry (out of time).
+- **Demo stage:** 2
+- **Also test:** the warden always gives at least 1 second of warning.
+
+### 5.9 Ground – One Last Over
+
+**Idea:** One over left, and everyone else is also using the ground.
+
+**Controls:** Space or tap to swing. Hold left/right, or tap that side of the pitch, to aim.
+
+| Stage | Time | What happens |
+|---|---|---|
+| 1 | 40 s | 6 balls. Score 8 runs. |
+| 2 | 40 s | 6 balls. Score 10. Dogs and joggers wander across and stop your shots. |
+| 3, boss | 45 s | 6 balls. Score 12. A football match invades, and the bowler mixes slow and fast balls. |
+
+- **Timing:** perfect gives 6, good gives 4, early or late gives 1, and a miss gives 0.
+- **Hitting an invader:** gives 0 runs and a funny reaction. Animals and people are never hurt; the ball just bounces off or gets carried away.
+- **Getting out:** you can't. Missing is enough punishment.
+- **Lose if:** you miss any stage's run target.
+- **Score:** 400 for winning, plus 20 per extra run, up to 1000.
+- **Card:** The Pitch Dog, "Fielder of the Year, four years running."
+- **Titles:** Ground Ka Raja (win), Lost to a Dog (3 or more shots blocked), It Was a No Ball (other losses).
+- **Demo stage:** 3
+- **Also test:** a stage ends as soon as its target is reached, and at least one side is always clear to aim at.
+
+---
+
+## 6. The demo
+
+**Demo Mode** is a hidden switch for judging. Each Mission plays only its demo stage, a Random Event can be triggered on cue, and Attendance starts one win short of the Final Portal.
+
+1. **Hub:** walk around and show the nine Portals.
+2. **APJ:** start running. Potato Mode hits, and we carry on as a potato.
+3. **Lose on purpose:** show the funny Title and the Aura loss.
+4. **DoD:** hand the device to a judge and let them draw.
+5. **They win:** attendance reaches 75%, the Final Portal opens, and we graduate.
+
+If the judge loses in DoD, let them retry. Losing is part of the joke.
+
+**Before 9 January:**
+
+- [ ] Someone outside the team has played every Mission without help
+- [ ] The game works on a laptop and at least two different phones
+- [ ] The whole demo runs with the internet switched off, from a laptop copy
+- [ ] The live link and its QR code work on someone else's device
+- [ ] We have a screen recording as backup
+- [ ] We have practised the demo five times
+
+---
+
+## 7. Notes for the core lead
+
+**Build in this order:**
+
+1. Project setup, automatic tests, GitHub Pages and `main` protection
+2. `MissionScene`, `finish()`, result screen and one tiny sample Mission. **This unblocks everyone else.**
+3. Hub with nine Portals, and the "Under Construction" screen
+4. Nickname, Avatar, Aura, Cards, Titles, and saving on the device
+5. Final Portal and graduation scene
+6. Random Events
+7. Demo Mode
+8. Online leaderboard
+
+**Details to get right**
+
+- **Wins needed for the Final Portal:** 75% of playable Dimensions, rounded up (9 → 7, 7 → 6, 5 → 4).
+- **Leaderboard:** Supabase's free plan, storing only nickname, optional branch and Aura. Only the publishable key goes in the game, with row-level security switched on. Free projects pause after a week of inactivity, so open it before judging. Scores can be faked, which is fine for a hackathon.
+- **Nicknames are public:** limit the length and filter offensive words.
+- **You're the only reviewer.** Pick one backup person who can approve pull requests if you're unavailable.
