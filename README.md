@@ -8,7 +8,14 @@ A funny 2D browser game about NSUT life: one campus, nine absurd Dimensions.
 
 ## Start
 
-You need [Node.js](https://nodejs.org) 22.12 or newer, and Google Chrome for the browser tests.
+You need:
+
+- [Git](https://git-scm.com)
+- [Node.js](https://nodejs.org) 22.12 or newer
+- Google Chrome, for the browser tests
+- to be added to this repo by the core lead, so you can push your branch
+
+**On Windows, run every command in Git Bash**, which is installed with Git.
 
 ```bash
 git clone https://github.com/PriyanshuKumar-CSE/nsut-multiverse.git
@@ -29,17 +36,32 @@ Open the link it prints. To play on your phone, connect to the same Wi-Fi and op
 
 ## Send your work
 
+These examples use the Canteen Mission. Swap in your own folder name.
+
+**1. Make a branch before you start:**
+
 ```bash
-git switch main && git pull
-git switch -c mission/canteen       # use your own folder name
-# ...build and test...
+git switch main
+git pull
+git switch -c mission/canteen
+```
+
+**2. Build your Mission, then check it:**
+
+```bash
 npm run check
+```
+
+**3. Save and upload it:**
+
+```bash
 git add src/missions/canteen
-git add public/assets/missions/canteen   # only if you added art or sound
 git commit -m "Canteen: add stage 1"
 git push -u origin mission/canteen
 ```
 
-Then open a pull request on GitHub. It can merge once the check passes and the core lead approves. Merging to `main` updates the live game.
+If you added art or sound, also run `git add public/assets/missions/canteen` before the commit.
+
+**4. Open a pull request.** Do this on GitHub. It can merge once the check passes and the core lead approves. Merging to `main` updates the live game.
 
 Nobody pushes straight to `main`, and passwords or secret keys never go in this repo because it is public.

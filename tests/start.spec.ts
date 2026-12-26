@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { SCREEN } from '../src/core/screen';
 
 const screens = [
   { name: 'laptop', width: 1366, height: 768 },
@@ -24,7 +25,7 @@ for (const { name, width, height } of screens) {
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(width);
     expect(box.y + box.height).toBeLessThanOrEqual(height);
-    expect(box.width / box.height).toBeCloseTo(960 / 540, 1);
+    expect(box.width / box.height).toBeCloseTo(SCREEN.width / SCREEN.height, 1);
     expect(errors).toEqual([]);
   });
 }

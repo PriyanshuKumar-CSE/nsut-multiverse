@@ -91,7 +91,7 @@ Fill in the names. If there are fewer owners than Missions, take them from the t
    - `src/missions/<folder>/` for code
    - `public/assets/missions/<folder>/` for art and sound
 4. Need a change in the core or a new package? Ask the core lead. Don't edit it yourself.
-5. Run `npm test` and `npm run build`, then open a pull request.
+5. Run `npm run check`, then open a pull request.
 6. It merges when the automatic checks pass and the core lead approves.
 
 **Open your first pull request early, even with only stage 1 working.** One person reviews everything, so nine finished Missions arriving on the night of 4 January will not all get in.
