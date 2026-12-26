@@ -7,12 +7,7 @@ export default defineConfig({
   fullyParallel: true,
   timeout: 60_000,
   forbidOnly: !!process.env.CI,
-  use: {
-    baseURL: url,
-    channel: 'chrome',
-    // The tests move the clock themselves, so there is no need to wait for the screen.
-    launchOptions: { args: ['--disable-gpu-vsync', '--disable-frame-rate-limit'] },
-  },
+  use: { baseURL: url, channel: 'chrome' },
   webServer: {
     command: 'npm run preview -- --port 4317 --strictPort',
     url,
