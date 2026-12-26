@@ -4,7 +4,7 @@ A funny 2D browser game about NSUT life: one campus, nine absurd Dimensions.
 
 **Play:** https://priyanshukumar-cse.github.io/nsut-multiverse/
 
-**Building a Mission?** Read the [team plan](docs/TEAM_PLAN.md) first, then your own brief in section 5.
+**Building a Mission?** Read the [team plan](docs/TEAM_PLAN.md) first, then your own brief in section 5. When you're ready to code, follow [Making a Mission](docs/MAKING_A_MISSION.md).
 
 ## Start
 
