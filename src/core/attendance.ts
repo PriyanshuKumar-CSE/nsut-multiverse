@@ -32,7 +32,7 @@ export function attendanceOf(missions: readonly MissionInfo[], wonIds: readonly 
   };
 }
 
-/** The player's best Titles. Missions list their Titles best first. */
+/** The player's best Title from each Mission, best first. Missions list their Titles best first. */
 export function bestTitles(
   missions: readonly MissionInfo[],
   { titles }: Progress,
@@ -42,7 +42,8 @@ export function bestTitles(
     .flatMap((mission) =>
       Object.entries(mission.titles)
         .map(([titleId, text], rank) => ({ titleId, text, rank }))
-        .filter(({ titleId }) => titles[mission.id]?.includes(titleId)),
+        .filter(({ titleId }) => titles[mission.id]?.includes(titleId))
+        .slice(0, 1),
     )
     .sort((a, b) => a.rank - b.rank)
     .slice(0, count)

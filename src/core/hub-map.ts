@@ -23,7 +23,7 @@ const PORTAL_REACH = 30;
 const EXIT_BELOW_PORTAL = 60;
 
 /** In the middle of campus, just above where the player starts. */
-export const FINAL_PORTAL = { x: START.x, y: 345, reach: 38 } as const;
+export const FINAL_PORTAL = { x: START.x, y: 345, reach: 48 } as const;
 
 const BUILDING_AT: Readonly<Record<string, Point>> = {
   hostel: { x: 160, y: 110 },
