@@ -14,3 +14,7 @@ coverage/
 /Draw to Survive*.pdf
 /NSUT_Game_Playbook.pdf
 /NSUT_The_Multiverse_Brainrot_Edition_Pitch.pdf
+
+# Browser test output
+test-results/
+playwright-report/
