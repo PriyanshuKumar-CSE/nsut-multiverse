@@ -59,6 +59,8 @@ function findProblems(folder: string, info: unknown): string[] {
 export interface FinishedMission {
   outcome: MissionResult['outcome'];
   score: number;
+  /** Missing if the Mission used a Title that doesn't exist. */
+  titleId?: string;
   title: string;
   reason: string;
 }
@@ -84,6 +86,7 @@ export class MissionRun {
     this.onFinish({
       outcome,
       score: Number.isNaN(score) ? 0 : Math.round(Math.min(1000, Math.max(0, score))),
+      titleId: title === undefined ? undefined : titleId,
       title: title ?? 'Untitled Student',
       reason,
     });

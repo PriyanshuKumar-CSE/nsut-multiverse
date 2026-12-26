@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import type { MissionInfo, MissionScene } from './mission';
 import { readMissions } from './mission-rules';
+import { playerProgress } from './player-progress';
 import { showing } from './showing';
 
 /** Every Mission, found by its folder. There is no list to edit. */
@@ -22,7 +23,10 @@ export function addMissionScenes(game: Phaser.Game): void {
 /** Leaves the current scene and plays a Mission from the beginning. */
 export function playMission(from: Phaser.Scene, mission: MissionInfo): void {
   const scene = from.scene.get<MissionScene>(sceneKey(mission));
-  scene.prepareRun(mission);
+  scene.prepareRun(mission, (result) => {
+    scene.sound.stopAll(); // sound belongs to the whole game, so it would play on
+    scene.scene.start('result', { mission, result, earned: playerProgress.record(mission.id, result) });
+  });
   showing(from, { scene: sceneKey(mission), stage: '', outcome: '' });
   from.scene.start(sceneKey(mission));
 }

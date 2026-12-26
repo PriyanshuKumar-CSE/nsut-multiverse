@@ -3,8 +3,8 @@ import { MENU_COLUMNS, SCREEN } from '../src/core/screen';
 import { expect, test } from './game-test';
 import { game, openGame, press, tap, waitFor } from './play';
 
-const RETRY = { x: MENU_COLUMNS.left, y: 440 };
-const LEAVE = { x: MENU_COLUMNS.right, y: 440 };
+const RETRY = { x: MENU_COLUMNS.left, y: 460 };
+const LEAVE = { x: MENU_COLUMNS.right, y: 460 };
 const PLAY = { x: SCREEN.width / 2, y: 430 };
 const ANYWHERE = { x: SCREEN.width / 2, y: 300 };
 const START = { x: SCREEN.width / 2, y: 400 };

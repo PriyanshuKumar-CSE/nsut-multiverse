@@ -53,12 +53,13 @@ export abstract class MissionScene extends Phaser.Scene {
   }
 
   /** For the core only: called before every start and retry. */
-  prepareRun(mission: MissionInfo, isDemo = false): void {
+  prepareRun(
+    mission: MissionInfo,
+    onFinish: (result: FinishedMission) => void,
+    isDemo = false,
+  ): void {
     this.isDemo = isDemo;
     this.startStage = isDemo ? mission.demoStage : 1;
-    this.#run = new MissionRun(mission, (result: FinishedMission) => {
-      this.sound.stopAll(); // sound belongs to the whole game, so it would play on
-      this.scene.start('result', { mission, result });
-    });
+    this.#run = new MissionRun(mission, onFinish);
   }
 }

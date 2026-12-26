@@ -3,6 +3,8 @@ import { playableMission } from './dimensions';
 import { PLAYER_ORIGIN, PLAYER_TEXTURE, drawCampus, makePlayerPicture } from './hub-art';
 import { HUB, PLAYER_FEET, besidePortal, portalAt, walls } from './hub-map';
 import { missions } from './missions';
+import { playerProgress } from './player-progress';
+import { formatAura } from './progress';
 import { addMovement } from './movement';
 import { SCREEN } from './screen';
 import { showing } from './showing';
@@ -13,19 +15,20 @@ const WALKING_SPEED = 210;
 export class HubScene extends Phaser.Scene {
   private player!: Phaser.Physics.Arcade.Sprite;
   private direction!: () => Phaser.Math.Vector2;
-  private entering = false;
+  /** True once another scene has been chosen, so two can't start together. */
+  private leaving = false;
 
   constructor() {
     super('hub');
   }
 
-  /** `from` is the Dimension the player has just left, if any. */
-  create({ from }: { from?: string }): void {
-    this.entering = false;
+  /** The player appears at `at`, or beside the Portal of the Dimension they came `from`. */
+  create({ from, at }: { from?: string; at?: { x: number; y: number } }): void {
+    this.leaving = false;
     drawCampus(this);
 
     makePlayerPicture(this);
-    const start = besidePortal(from);
+    const start = at ?? besidePortal(from);
     this.player = this.physics.add
       .sprite(start.x, start.y, PLAYER_TEXTURE)
       .setOrigin(PLAYER_ORIGIN.x, PLAYER_ORIGIN.y)
@@ -44,24 +47,49 @@ export class HubScene extends Phaser.Scene {
     this.cameras.main.centerOn(start.x, start.y);
 
     this.direction = addMovement(this);
-    const howToMove = this.sys.game.device.input.touch ? 'Drag a finger, or use arrow keys, to walk' : 'Arrow keys or WASD to walk';
-    this.add
-      .text(SCREEN.width / 2, 14, `${howToMove}. Step into a Portal.`, {
+    if (!from && !at) this.showHowToMove();
+
+    const { aura } = playerProgress.read();
+    this.addLabel(12, 12, `Aura ${formatAura(aura)}`, 26).setColor('#ffd84d');
+
+    const openCollection = () => {
+      if (this.leaving) return;
+      this.leaving = true;
+      this.scene.start('collection', { at: { x: this.player.x, y: this.player.y } });
+    };
+    this.addLabel(SCREEN.width - 12, 12, 'Cards and Titles (C)', 24)
+      .setOrigin(1, 0)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', openCollection);
+    this.input.keyboard?.addKey('C').on('down', openCollection);
+
+    showing(this, { scene: 'hub', aura: String(aura) });
+  }
+
+  /** Only on arrival, because it would cover the player beside the lowest Portals. */
+  private showHowToMove(): void {
+    const howToMove = this.sys.game.device.input.touch
+      ? 'Drag, or use arrow keys, to walk'
+      : 'Arrow keys or WASD to walk';
+    this.addLabel(SCREEN.width / 2, SCREEN.height - 12, `${howToMove}. Step into a Portal.`, 18).setOrigin(0.5, 1);
+  }
+
+  /** Text that stays in place while the camera moves. */
+  private addLabel(x: number, y: number, text: string, size: number): Phaser.GameObjects.Text {
+    return this.add
+      .text(x, y, text, {
         fontFamily: 'monospace',
-        fontSize: '20px',
+        fontSize: `${size}px`,
         color: '#ffffff',
         backgroundColor: '#160c2ecc',
-        padding: { x: 12, y: 6 },
+        padding: { x: 14, y: 13 },
       })
-      .setOrigin(0.5, 0)
       .setScrollFactor(0)
       .setDepth(1000);
-
-    showing(this, { scene: 'hub' });
   }
 
   override update(time: number): void {
-    if (this.entering) return;
+    if (this.leaving) return;
 
     const direction = this.direction();
     this.player.setVelocity(direction.x * WALKING_SPEED, direction.y * WALKING_SPEED);
@@ -71,7 +99,7 @@ export class HubScene extends Phaser.Scene {
 
     const portal = portalAt(this.player);
     if (portal) {
-      this.entering = true;
+      this.leaving = true;
       const mission = playableMission(portal.id, missions);
       if (mission) this.scene.start('how-to-play', { mission });
       else this.scene.start('under-construction', { dimension: portal });
