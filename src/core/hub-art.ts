@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { Attendance } from './attendance';
+import { NEEDED, type Attendance } from './attendance';
 import { FINAL_PORTAL, HUB, PATHS, PORTALS, TREES, type HubPortal } from './hub-map';
 
 // Plain shapes until the shared art pack is chosen.
@@ -78,19 +78,23 @@ function drawSign(scene: Phaser.Scene, { building, sign }: HubPortal): void {
 }
 
 /** Bigger than the others, and grey until the player has enough Attendance. */
-export function drawFinalPortal(scene: Phaser.Scene, { isEnough, playable, winsLeft }: Attendance): void {
+export function drawFinalPortal(scene: Phaser.Scene, attendance: Attendance): void {
   const { x, y } = FINAL_PORTAL;
-  if (isEnough) {
+  if (attendance.isEnough) {
     drawPortal(scene, { x, y, colour: 0xffffff }, 1.3);
   } else {
     scene.add.circle(x, y, 40, 0x8d8d99);
     scene.add.circle(x, y, 32, 0x4a4a55);
-    addMapText(scene, x, y, '75%', 24);
+    addMapText(scene, x, y, `${NEEDED * 100}%`, 24);
   }
   addMapText(scene, x, y - 58, 'FINAL PORTAL', 22);
-  const wins = winsLeft === 1 ? '1 more win' : `${winsLeft} more wins`;
-  const status = isEnough ? 'Open!' : playable === 0 ? 'Closed for now' : `Opens after ${wins}`;
-  addMapText(scene, x, y + 54, status, 18);
+  addMapText(scene, x, y + 54, finalPortalStatus(attendance), 18);
+}
+
+function finalPortalStatus({ isEnough, playable, winsLeft }: Attendance): string {
+  if (isEnough) return 'Open!';
+  if (playable === 0) return 'Closed for now';
+  return winsLeft === 1 ? 'Opens after 1 more win' : `Opens after ${winsLeft} more wins`;
 }
 
 function addMapText(scene: Phaser.Scene, x: number, y: number, text: string, size: number): void {
@@ -108,7 +112,7 @@ function addMapText(scene: Phaser.Scene, x: number, y: number, text: string, siz
 
 function drawPortal(
   scene: Phaser.Scene,
-  { x, y, colour }: { x: number; y: number; colour: number },
+  { x, y, colour }: Pick<HubPortal, 'x' | 'y' | 'colour'>,
   scale = 1,
 ): void {
   scene.add.circle(x, y, 32, colour, 0.35).setScale(scale);

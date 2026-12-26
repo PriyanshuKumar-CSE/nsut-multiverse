@@ -54,10 +54,10 @@ export class HubScene extends Phaser.Scene {
     this.direction = addMovement(this);
     if (!from && !at) this.showHowToMove();
 
-    this.addLabel(12, 12, `Aura ${formatAura(aura)}`, 24).setColor('#ffd84d');
-    this.addLabel(12, 72, `Attendance ${this.attendance.percent}%`, 24);
+    const auraLabel = this.addLabel(12, 12, `Aura ${formatAura(aura)}`, 24).setColor('#ffd84d');
+    this.addLabel(auraLabel.x + auraLabel.width + 8, 12, `Attendance ${this.attendance.percent}%`, 24);
     if (this.attendance.isEnough) {
-      this.addLabel(12, 132, 'The Final Portal is open!', 20).setColor('#7df9c9');
+      this.addLabel(12, 72, 'The Final Portal is open!', 20).setColor('#7df9c9');
     }
 
     const openCollection = () => {

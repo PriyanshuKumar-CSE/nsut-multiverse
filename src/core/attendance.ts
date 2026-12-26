@@ -4,7 +4,8 @@ import type { Progress } from './progress';
 
 // The rules for the Final Portal. No Phaser here.
 
-const NEEDED = 0.75;
+/** The share of playable Dimensions that must be won. */
+export const NEEDED = 0.75;
 
 export interface Attendance {
   readonly won: number;
@@ -32,13 +33,14 @@ export function attendanceOf(missions: readonly MissionInfo[], wonIds: readonly 
   };
 }
 
-/** The player's best Title from each Mission, best first. Missions list their Titles best first. */
+/** The player's best Title from each Dimension, best first. Missions list their Titles best first. */
 export function bestTitles(
   missions: readonly MissionInfo[],
   { titles }: Progress,
   count: number,
 ): string[] {
   return missions
+    .filter(({ id }) => DIMENSIONS.some((dimension) => dimension.id === id))
     .flatMap((mission) =>
       Object.entries(mission.titles)
         .map(([titleId, text], rank) => ({ titleId, text, rank }))

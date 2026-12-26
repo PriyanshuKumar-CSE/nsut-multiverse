@@ -55,6 +55,10 @@ describe('best Titles', () => {
     expect(bestTitles(missions, progress(titles), 1)).toEqual(['canteen winner']);
   });
 
+  it('leave out the sample, which is not a Dimension', () => {
+    expect(bestTitles([mission('sample')], progress({ sample: ['won'] }), 3)).toEqual([]);
+  });
+
   it('leave out Titles that no longer exist', () => {
     expect(bestTitles([mission('canteen')], progress({ canteen: ['renamed'], gone: ['won'] }), 3)).toEqual([]);
   });
