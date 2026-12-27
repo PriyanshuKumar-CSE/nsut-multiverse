@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { currentPlayer } from './current-player';
 import { playableMission } from './dimensions';
 import { addMenu } from './menu';
 import { missions } from './missions';
@@ -26,11 +27,11 @@ export class TitleScene extends Phaser.Scene {
     showing(this, { scene: 'title' });
   }
 
-  /** Goes to the Hub, or straight to one Mission if the link ends in ?mission=its-folder. */
+  /** Goes to the Hub, choosing a player first if needed, or straight to one Mission if the link ends in ?mission=its-folder. */
   private play(): void {
     const wanted = new URLSearchParams(window.location.search).get('mission');
     const mission = wanted ? playableMission(wanted, missions) : undefined;
     if (mission) this.scene.start('how-to-play', { mission });
-    else this.scene.start('hub', {});
+    else this.scene.start(currentPlayer.read() ? 'hub' : 'choose-player', {});
   }
 }

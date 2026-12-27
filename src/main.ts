@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { ChoosePlayerScene } from './core/choose-player-scene';
 import { CollectionScene } from './core/collection-scene';
 import { GraduationScene } from './core/graduation-scene';
 import { HowToPlayScene } from './core/how-to-play-scene';
@@ -23,6 +24,7 @@ const game = new Phaser.Game({
   input: { activePointers: 2 }, // one finger to walk, one to press a button
   scene: [
     TitleScene,
+    ChoosePlayerScene,
     HubScene,
     CollectionScene,
     UnderConstructionScene,

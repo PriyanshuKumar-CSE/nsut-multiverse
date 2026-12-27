@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { attendanceOf, bestTitles } from './attendance';
+import { currentPlayer } from './current-player';
 import { addMenu } from './menu';
 import { missions } from './missions';
 import { playerProgress } from './player-progress';
@@ -20,9 +21,11 @@ export class GraduationScene extends Phaser.Scene {
     const progress = playerProgress.read();
     const { percent } = attendanceOf(missions, progress.won);
 
+    const nickname = currentPlayer.read()?.nickname ?? 'YOU';
+
     this.dropConfetti();
     this.throwCap();
-    addCentredText(this, 160, 'YOU GRADUATED!', 54, '#ffd84d').setFontStyle('bold');
+    addCentredText(this, 160, `${nickname} GRADUATED!`, 54, '#ffd84d').setFontStyle('bold');
     const excuse = percent === 100 ? 'Nobody will believe this.' : 'The rest was a medical certificate.';
     addCentredText(this, 215, `Attendance: ${percent}%. ${excuse}`, 22);
     addCentredText(this, 265, `Final Aura: ${formatAura(progress.aura)}`, 32, '#7df9c9');
@@ -41,7 +44,7 @@ export class GraduationScene extends Phaser.Scene {
         onChoose: () => this.scene.start('hub', {}),
       },
     ]);
-    showing(this, { scene: 'graduation' });
+    showing(this, { scene: 'graduation', nickname });
   }
 
   private throwCap(): void {

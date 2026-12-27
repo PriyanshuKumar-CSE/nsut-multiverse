@@ -25,6 +25,7 @@ test('a player with enough Attendance graduates and returns to the Hub', async (
 
   await press(page, 'ArrowUp', 600);
   await waitFor(page, 'graduation');
+  await expect(game(page)).toHaveAttribute('data-nickname', 'Tester');
   await press(page, 'Enter');
   await waitFor(page, 'hub');
 });

@@ -1,3 +1,4 @@
+import { DeviceSave, type DeviceStorage } from './device-save';
 import type { FinishedMission } from './mission-rules';
 
 // What the player has earned, and how it is saved. No Phaser here.
@@ -54,45 +55,22 @@ export function formatAuraChange(change: number): string {
   return change > 0 ? `+${change}` : formatAura(change);
 }
 
-const SAVE_NAME = 'nsut-multiverse:progress';
-
-type DeviceStorage = Pick<Storage, 'getItem' | 'setItem'>;
-
 /** Keeps progress on the device, or in memory if the device refuses. */
 export class ProgressStore {
-  /** Progress the device has refused to save. */
-  #unsaved?: Progress;
+  readonly #save: DeviceSave<Progress>;
 
-  constructor(private readonly storage: DeviceStorage) {}
+  constructor(storage: DeviceStorage) {
+    this.#save = new DeviceSave(storage, 'nsut-multiverse:progress', isProgress);
+  }
 
   read(): Progress {
-    if (this.#unsaved) return this.#unsaved;
-    try {
-      return parseProgress(this.storage.getItem(SAVE_NAME));
-    } catch {
-      return NEW_PROGRESS;
-    }
+    return this.#save.read() ?? NEW_PROGRESS;
   }
 
   record(missionId: string, result: FinishedMission): Reward {
     const earned = reward(this.read(), missionId, result);
-    try {
-      this.storage.setItem(SAVE_NAME, JSON.stringify(earned.progress));
-      this.#unsaved = undefined;
-    } catch {
-      this.#unsaved = earned.progress;
-    }
+    this.#save.write(earned.progress);
     return earned;
-  }
-}
-
-function parseProgress(text: string | null): Progress {
-  if (text === null) return NEW_PROGRESS;
-  try {
-    const saved: unknown = JSON.parse(text);
-    return isProgress(saved) ? saved : NEW_PROGRESS;
-  } catch {
-    return NEW_PROGRESS;
   }
 }
 

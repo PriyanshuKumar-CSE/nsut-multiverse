@@ -1,9 +1,12 @@
 import Phaser from 'phaser';
 import { attendanceOf, type Attendance } from './attendance';
 import { playableMission } from './dimensions';
-import { PLAYER_ORIGIN, PLAYER_TEXTURE, drawCampus, drawFinalPortal, makePlayerPicture } from './hub-art';
+import { AVATAR_ORIGIN, avatarPicture } from './avatar-art';
+import { currentPlayer } from './current-player';
+import { addMapText, drawCampus, drawFinalPortal } from './hub-art';
 import { HUB, PLAYER_FEET, besidePortal, isAtFinalPortal, portalAt, walls } from './hub-map';
 import { missions } from './missions';
+import { DEFAULT_AVATAR } from './player';
 import { playerProgress } from './player-progress';
 import { formatAura } from './progress';
 import { addMovement } from './movement';
@@ -32,13 +35,14 @@ export class HubScene extends Phaser.Scene {
     drawCampus(this);
     drawFinalPortal(this, this.attendance);
 
-    makePlayerPicture(this);
+    const { nickname = '', avatar = DEFAULT_AVATAR } = currentPlayer.read() ?? {};
     const start = at ?? besidePortal(from);
     this.player = this.physics.add
-      .sprite(start.x, start.y, PLAYER_TEXTURE)
-      .setOrigin(PLAYER_ORIGIN.x, PLAYER_ORIGIN.y)
+      .sprite(start.x, start.y, avatarPicture(this, avatar))
+      .setOrigin(AVATAR_ORIGIN.x, AVATAR_ORIGIN.y)
       .setCollideWorldBounds(true);
     this.player.body?.setSize(PLAYER_FEET.width, PLAYER_FEET.height, false).setOffset(4, 24);
+    if (nickname) this.addNickname(nickname);
 
     const solid = walls().map(({ x, y, width, height }) => {
       const wall = this.add.zone(x, y, width, height);
@@ -60,21 +64,15 @@ export class HubScene extends Phaser.Scene {
       this.addLabel(12, 72, 'The Final Portal is open!', 20).setColor('#7df9c9');
     }
 
-    const openCollection = () => {
-      if (this.leaving) return;
-      this.leaving = true;
-      this.scene.start('collection', { at: { x: this.player.x, y: this.player.y } });
-    };
-    this.addLabel(SCREEN.width - 12, 12, 'Cards and Titles (C)', 24)
-      .setOrigin(1, 0)
-      .setInteractive({ useHandCursor: true })
-      .on('pointerdown', openCollection);
-    this.input.keyboard?.addKey('C').on('down', openCollection);
+    this.addButton(12, 'Cards and Titles', 'C', 'collection');
+    this.addButton(72, 'Change player', 'P', 'choose-player');
 
     showing(this, {
       scene: 'hub',
       aura: String(aura),
       attendance: `${this.attendance.won}/${this.attendance.playable}`,
+      nickname,
+      avatar,
     });
   }
 
@@ -84,6 +82,31 @@ export class HubScene extends Phaser.Scene {
       ? 'Drag, or use arrow keys, to walk'
       : 'Arrow keys or WASD to walk';
     this.addLabel(SCREEN.width / 2, SCREEN.height - 12, `${howToMove}. Step into a Portal.`, 18).setOrigin(0.5, 1);
+  }
+
+  /** Keeps the nickname under the player's feet. */
+  private addNickname(nickname: string): void {
+    const label = addMapText(this, 0, 0, nickname, 16).setDepth(HUB.height + 1);
+    // After the player has moved, so the nickname doesn't trail behind.
+    const follow = () => label.setPosition(this.player.x, this.player.y + 20);
+    follow();
+    this.events.on('postupdate', follow);
+    this.events.once('shutdown', () => this.events.off('postupdate', follow));
+  }
+
+  /** Opens another scene by touch or by key, and tells it where to bring the player back to. */
+  private addButton(y: number, label: string, key: string, scene: string): void {
+    const open = () => {
+      if (this.leaving) return;
+      this.leaving = true;
+      this.scene.start(scene, { at: { x: this.player.x, y: this.player.y } });
+    };
+    this.addLabel(SCREEN.width - 12, y, `${label} (${key})`, 24)
+      .setOrigin(1, 0)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', open);
+    // On release, so holding the key can't type into the next screen.
+    this.input.keyboard?.addKey(key).on('up', open);
   }
 
   /** Text that stays in place while the camera moves. */

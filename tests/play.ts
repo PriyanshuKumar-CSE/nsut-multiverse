@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import type { Player } from '../src/core/player';
 import { SCREEN } from '../src/core/screen';
 import { expect } from './game-test';
 
@@ -6,8 +7,18 @@ export type Spot = { x: number; y: number };
 
 export const game = (page: Page) => page.locator('#game');
 
-/** Opens the game with a clock the test moves itself, so minutes of play take moments. */
+const PLAYER: Player = { nickname: 'Tester', avatar: 'coder' };
+
+/** Opens the game as someone who has already chosen a nickname and Avatar. */
 export async function openGame(page: Page, address = './'): Promise<void> {
+  await page.addInitScript(([name, player]) => {
+    if (!localStorage.getItem(name)) localStorage.setItem(name, player);
+  }, ['nsut-multiverse:player', JSON.stringify(PLAYER)] as const);
+  await openGameAsNewPlayer(page, address);
+}
+
+/** Opens the game with a clock the test moves itself, so minutes of play take moments. */
+export async function openGameAsNewPlayer(page: Page, address = './'): Promise<void> {
   await page.clock.install();
   await page.goto(address);
   await waitFor(page, 'title');
