@@ -3,6 +3,7 @@ import { attendanceOf, type Attendance } from './attendance';
 import { playableMission } from './dimensions';
 import { AVATAR_ORIGIN, avatarPicture } from './avatar-art';
 import { currentPlayer } from './current-player';
+import { isDemo } from './game-storage';
 import { addMapText, drawCampus, drawFinalPortal } from './hub-art';
 import { HUB, PLAYER_FEET, besidePortal, isAtFinalPortal, portalAt, walls } from './hub-map';
 import { missions } from './missions';
@@ -110,7 +111,10 @@ export class HubScene extends Phaser.Scene {
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', open);
     // On release, so holding the key can't type into the next screen.
-    this.input.keyboard?.addKey(key).on('up', open);
+    this.input.keyboard?.addKey(key).on('up', ({ shiftKey }: Phaser.Input.Keyboard.Key) => {
+      const isCue = isDemo && shiftKey; // Shift+P, pressed a little early
+      if (!isCue) open();
+    });
   }
 
   /** Text that stays in place while the camera moves. */

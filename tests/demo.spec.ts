@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './game-test';
-import { game, openGame, press, waitFor } from './play';
+import { game, openGame, press, waitFor, waitForEvent } from './play';
 
 const REAL_SAVE = JSON.stringify({ aura: 1200, won: ['hostel'], titles: { hostel: ['won'] } });
 
@@ -25,14 +25,6 @@ async function startSample(page: Page): Promise<void> {
   await press(page, 'Enter');
   await page.clock.runFor(200);
   await expect(game(page)).toHaveAttribute('data-scene', 'mission:sample');
-}
-
-async function waitForEvent(page: Page, event: string): Promise<void> {
-  for (let waited = 0; waited < 12_000; waited += 100) {
-    if ((await game(page).getAttribute('data-event')) === event) return;
-    await page.clock.runFor(100);
-  }
-  await expect(game(page)).toHaveAttribute('data-event', event);
 }
 
 test('a demo plays one stage, needs no internet and never changes the real save', async ({ page, baseURL }) => {
@@ -60,6 +52,9 @@ test('a demo plays one stage, needs no internet and never changes the real save'
   await press(page, 'ArrowRight');
   await press(page, 'Enter');
   await waitFor(page, 'hub');
+  await cue(page, 'P'); // too early, but it must not open Change player
+  await page.clock.runFor(300);
+  await expect(game(page)).toHaveAttribute('data-scene', 'hub');
   await press(page, 'c');
   await waitFor(page, 'collection:cards');
   expect(await allSaved(page)).toBe(before);

@@ -49,6 +49,9 @@ export abstract class MissionScene extends Phaser.Scene {
 
   /** Call as each stage begins. */
   protected stageStarted(stage: Stage): void {
+    if (this.isDemo && stage !== this.startStage) {
+      console.error(`${this.scene.key}: in Demo Mode, finish after stage ${this.startStage}`);
+    }
     showing(this, { stage: String(stage) });
     this.#randomEvents?.stageStarted(stage);
   }

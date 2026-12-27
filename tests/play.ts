@@ -32,6 +32,15 @@ export async function waitFor(page: Page, scene: string): Promise<void> {
   await page.clock.runFor(500); // menus wait for a quiet moment
 }
 
+/** Gives the page a little game time until this is the Random Event on screen. */
+export async function waitForEvent(page: Page, event: string): Promise<void> {
+  for (let waited = 0; waited < 12_000; waited += 100) {
+    if ((await game(page).getAttribute('data-event')) === event) return;
+    await page.clock.runFor(100);
+  }
+  await expect(game(page)).toHaveAttribute('data-event', event);
+}
+
 /** Holds a key down for some game time. */
 export async function press(page: Page, key: string, ms = 40): Promise<void> {
   await page.keyboard.down(key);

@@ -26,7 +26,7 @@ const codeIn = (folder: string) =>
     .map((file) => readFileSync(join(import.meta.dirname, folder, file), 'utf8'))
     .join('\n');
 
-it.each(folders)('%s works with the internet switched off', (folder) => {
+it.each(folders)('%s has no links to other websites, so the demo works offline', (folder) => {
   const links = [...codeIn(folder).matchAll(/['"`]((?:https?:)?\/\/[^'"`\s]+)/g)].map((match) => match[1]!);
   const outside = links.filter((link) => !link.startsWith('http://www.w3.org/')); // only a name, never loaded
   expect(outside, 'Copy these into your assets folder instead of loading them from').toEqual([]);

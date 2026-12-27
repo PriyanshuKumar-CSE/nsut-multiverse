@@ -36,7 +36,7 @@ Aura can go below zero.
 
 ### Random Events
 
-The core runs these, so Mission owners do not build them. At most one happens per Mission, never in stage 3, and the Mission is paused during a quiz or raid.
+The core runs these, so Mission owners do not build them. At most one happens per Mission, never in stage 3, and the Mission is paused during a quiz or raid. In Demo Mode, the presenter decides instead (section 6).
 
 - **Surprise Quiz:** one silly question, three answers, five seconds.
 - **Potato Mode:** the player turns into a potato for ten seconds, or until stage 3 starts. Nothing else changes.
@@ -414,9 +414,9 @@ DoodleNet doesn't know samosas, so **a triangle is a samosa**. A dash, or any ob
 | Shift+Q | Surprise Quiz |
 | Shift+R | Attendance Police raid |
 
-These need a keyboard, so present from a laptop. In a demo, Random Events never happen by themselves.
+These need a keyboard, so present from a laptop. They work in any stage, as often as you like, but only once the stage has started, and one at a time. Potato Mode takes ten seconds. In a demo, Random Events never happen by themselves.
 
-APJ already counts as won, so winning it by accident won't open the Final Portal early.
+APJ already counts as won, so winning it by accident won't open the Final Portal early. DoD is left for the judge to win. This plan needs both to be playable.
 
 **To run it without the internet,** do this once on the laptop while you're online:
 
@@ -427,7 +427,7 @@ npm install
 npm run build
 ```
 
-Then, at the venue, run `npm run preview` and open `http://localhost:4173/?demo`.
+Then, at the venue, run `npm run preview` and open the link it prints with `?demo` at the end, such as `http://localhost:4173/?demo`.
 
 1. **Hub:** walk around and show the nine Portals.
 2. **APJ:** start running. Potato Mode hits, and we carry on as a potato.

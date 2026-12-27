@@ -53,22 +53,21 @@ describe('a demo', () => {
 });
 
 describe('a cue', () => {
-  const press = { key: 'P', shiftKey: true, ctrlKey: false, altKey: false, metaKey: false };
+  const press = { code: 'KeyP', shiftKey: true, ctrlKey: false, altKey: false, metaKey: false };
 
   it.each([
-    ['Q', 'quiz'],
-    ['P', 'potato'],
-    ['R', 'raid'],
-    ['p', 'potato'], // with Caps Lock on
-    ['X', undefined],
-  ])('Shift and %s starts %s', (key, event) => {
-    expect(cueFor({ ...press, key })).toBe(event);
+    ['KeyQ', 'quiz'],
+    ['KeyP', 'potato'],
+    ['KeyR', 'raid'],
+    ['KeyX', undefined],
+  ])('Shift and %s starts %s', (code, event) => {
+    expect(cueFor({ ...press, code })).toBe(event);
   });
 
   it('needs Shift, and leaves the browser shortcuts alone', () => {
     expect(cueFor({ ...press, shiftKey: false })).toBeUndefined();
-    expect(cueFor({ ...press, key: 'R', ctrlKey: true })).toBeUndefined();
-    expect(cueFor({ ...press, key: 'R', metaKey: true })).toBeUndefined();
+    expect(cueFor({ ...press, code: 'KeyR', ctrlKey: true })).toBeUndefined();
+    expect(cueFor({ ...press, code: 'KeyR', metaKey: true })).toBeUndefined();
   });
 });
 

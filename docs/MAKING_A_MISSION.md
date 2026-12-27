@@ -81,7 +81,7 @@ A Surprise Quiz, Potato Mode or an Attendance Police raid may interrupt your Mis
 
 After a quiz or raid, everything should carry on exactly where it was. In Potato Mode, your player should become a potato. If the potato appears in the corner instead, you haven't called `this.setPlayer(sprite)`.
 
-If your Mission needs typing, add your text box straight to `document.body`, so the core can hide it during a quiz or raid. Remove it when your scene shuts down.
+If your Mission needs typing, add your text box straight to `document.body`, so the core can hide it during a quiz or raid. Remove it as soon as the player has finished typing, and when your scene shuts down.
 
 Held keys and fingers are let go when the Mission pauses. For keys, use `addKey` as shown above. If you use holding, listen for `this.input.on('pointerup', ...)`, not `pointerup` on one object.
 
@@ -90,7 +90,7 @@ Held keys and fingers are let go when the Mission pauses. For keys, use `addKey`
 Judges see only your demo stage. Open `?mission=canteen&demo` and check that:
 
 - your Mission starts at the `demoStage` you set in `index.ts`
-- it ends with a win or a loss after that one stage
+- it ends with a win or a loss after that one stage (the browser console shows an error if another stage starts)
 - it copes with Random Events: press **Shift+P** for Potato Mode, **Shift+Q** for a quiz and **Shift+R** for a raid
 
 The demo runs with the internet switched off, so keep everything your Mission loads in your assets folder. Don't load anything from another website.

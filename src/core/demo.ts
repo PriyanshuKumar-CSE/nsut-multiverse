@@ -17,24 +17,25 @@ export const isDemoLink = (link: string): boolean => new URLSearchParams(link).h
 export function demoProgress(missions: readonly MissionInfo[]): Progress {
   const ids = DIMENSIONS.map(({ id }) => id).filter((id) => id !== 'apj' && id !== 'dod');
   const won: string[] = [];
-  for (const id of ['apj', ...ids, 'dod']) {
+  for (const id of ['apj', ...ids]) {
     if (attendanceOf(missions, won).winsLeft <= 1) break;
     if (attendanceOf(missions, [id]).won === 1) won.push(id);
   }
   return { ...NEW_PROGRESS, aura: won.length * AURA.firstWin, won };
 }
 
-const CUES: Readonly<Record<string, RandomEvent>> = { q: 'quiz', p: 'potato', r: 'raid' };
+/** By place on the keyboard, so a Hindi layout works too. */
+const CUES: Readonly<Record<string, RandomEvent>> = { KeyQ: 'quiz', KeyP: 'potato', KeyR: 'raid' };
 
 /** The Random Event the presenter asked for with Shift and a letter, if any. */
 export function cueFor({
-  key,
+  code,
   shiftKey,
   ctrlKey,
   altKey,
   metaKey,
-}: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'ctrlKey' | 'altKey' | 'metaKey'>): RandomEvent | undefined {
-  return shiftKey && !ctrlKey && !altKey && !metaKey ? CUES[key.toLowerCase()] : undefined;
+}: Pick<KeyboardEvent, 'code' | 'shiftKey' | 'ctrlKey' | 'altKey' | 'metaKey'>): RandomEvent | undefined {
+  return shiftKey && !ctrlKey && !altKey && !metaKey ? CUES[code] : undefined;
 }
 
 /** Reads the real save, but keeps every change in memory until the page closes. */
