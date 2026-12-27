@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AVATARS, NICKNAME, PlayerStore, nicknameProblem, tidyNickname, type Player } from './player';
+import { AVATARS, NICKNAME_LENGTH, PlayerStore, nicknameProblem, tidyNickname, type Player } from './player';
 
 describe('Avatars', () => {
   it('are the six in the team plan', () => {
@@ -19,11 +19,11 @@ describe('a nickname', () => {
     expect(tidyNickname('  Samosa   King ')).toBe('Samosa King');
   });
 
-  it.each(['Al', 'Samosa King', 'x_Coder-07.x', 'a'.repeat(NICKNAME.longest)])('can be "%s"', (nickname) => {
+  it.each(['Al', 'Samosa King', 'x_Coder-07.x', 'a'.repeat(NICKNAME_LENGTH.longest)])('can be "%s"', (nickname) => {
     expect(nicknameProblem(nickname)).toBeUndefined();
   });
 
-  it.each(['', 'A', 'a'.repeat(NICKNAME.longest + 1), '<b>hi</b>', 'hi 😀', '___', ' Samosa'])(
+  it.each(['', 'A', 'a'.repeat(NICKNAME_LENGTH.longest + 1), '<b>hi</b>', 'hi 😀', '___', ' Samosa'])(
     'cannot be "%s"',
     (nickname) => {
       expect(nicknameProblem(nickname)).toBeTypeOf('string');
@@ -43,6 +43,12 @@ describe('a nickname', () => {
     'Bhenchod 2',
     'chutiya',
     'Randi',
+    'f_u_c_k',
+    'BigGandu',
+    'bhosda',
+    'chutiye',
+    'bsdk',
+    'dickhead',
   ])('is rejected for offensive words: "%s"', (nickname) => {
     expect(nicknameProblem(nickname)).toBe('Keep it clean. Pick another nickname.');
   });
@@ -60,6 +66,12 @@ describe('a nickname', () => {
     'Night Owl',
     'Classy',
     'Hits hit',
+    'Who Reads',
+    'Miss Lutfi',
+    'Deepak Chutia',
+    'As S',
+    'Tejas S',
+    'Fukuda',
   ])('is allowed when it only looks offensive: "%s"', (nickname) => {
     expect(nicknameProblem(nickname)).toBeUndefined();
   });

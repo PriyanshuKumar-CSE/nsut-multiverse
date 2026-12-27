@@ -48,7 +48,7 @@ export interface Player {
   readonly branch?: Branch;
 }
 
-export const NICKNAME = { shortest: 2, longest: 14 } as const;
+export const NICKNAME_LENGTH = { shortest: 2, longest: 14 } as const;
 
 export function tidyNickname(typed: string): string {
   return typed.trim().replace(/\s+/g, ' ');
@@ -56,7 +56,7 @@ export function tidyNickname(typed: string): string {
 
 /** Says what is wrong with a tidied nickname, or nothing if it is fine. */
 export function nicknameProblem(nickname: string): string | undefined {
-  const { shortest, longest } = NICKNAME;
+  const { shortest, longest } = NICKNAME_LENGTH;
   if (nickname.length < shortest || nickname.length > longest) {
     return `Use ${shortest} to ${longest} letters.`;
   }

@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { avatarPicture } from './avatar-art';
 import './choose-player.css';
 import { currentPlayer } from './current-player';
-import { AVATARS, BRANCHES, DEFAULT_AVATAR, NICKNAME, isAvatarId, isBranch, nicknameProblem, tidyNickname } from './player';
+import { AVATARS, BRANCHES, DEFAULT_AVATAR, NICKNAME_LENGTH, isAvatarId, isBranch, nicknameProblem, tidyNickname } from './player';
 import { showing } from './showing';
 
 interface ChoosePlayerData {
@@ -32,6 +32,21 @@ export class ChoosePlayerScene extends Phaser.Scene {
     branch.value = player?.branch ?? '';
     find(page, `[value=${player?.avatar ?? DEFAULT_AVATAR}]`, HTMLInputElement).checked = true;
 
+    const hint = note.textContent;
+    nickname.addEventListener('input', () => {
+      note.textContent = hint;
+      note.classList.remove('problem');
+      nickname.ariaInvalid = null;
+    });
+
+    const isTouch = this.sys.game.device.input.touch;
+    // A phone's Done key should only close its keyboard, or it would skip choosing an Avatar.
+    nickname.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' || !isTouch) return;
+      event.preventDefault();
+      nickname.blur();
+    });
+
     const goToHub = () => this.scene.start('hub', { at });
     page.querySelector('[type=button]')?.addEventListener('click', goToHub);
     form.addEventListener('submit', (event) => {
@@ -41,6 +56,7 @@ export class ChoosePlayerScene extends Phaser.Scene {
       if (problem) {
         note.textContent = problem;
         note.classList.add('problem');
+        nickname.ariaInvalid = 'true';
         nickname.focus();
         return;
       }
@@ -61,7 +77,7 @@ export class ChoosePlayerScene extends Phaser.Scene {
       window.scrollTo(0, 0); // a phone's keyboard can leave the page scrolled
     });
 
-    if (!this.sys.game.device.input.touch) nickname.focus();
+    if (!isTouch) nickname.focus();
     showing(this, { scene: 'choose-player' });
   }
 
@@ -78,7 +94,7 @@ export class ChoosePlayerScene extends Phaser.Scene {
         <h1>WHO ARE YOU?</h1>
         <div class="fields">
           <label>Nickname
-            <input type="text" name="nickname" maxlength="${NICKNAME.longest}" autocomplete="off"
+            <input type="text" name="nickname" maxlength="${NICKNAME_LENGTH.longest}" autocomplete="off"
               autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-describedby="nickname-note" />
           </label>
           <label>Branch (optional)

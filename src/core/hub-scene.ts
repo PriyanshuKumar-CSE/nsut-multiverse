@@ -88,14 +88,18 @@ export class HubScene extends Phaser.Scene {
   private addNickname(nickname: string): void {
     const label = addMapText(this, 0, 0, nickname, 16).setDepth(HUB.height + 1);
     // After the player has moved, so the nickname doesn't trail behind.
-    const follow = () => label.setPosition(this.player.x, this.player.y + 20);
+    const follow = () => {
+      const { width, height } = label;
+      const x = Phaser.Math.Clamp(this.player.x, width / 2, HUB.width - width / 2);
+      label.setPosition(x, Math.min(this.player.y + 20, HUB.height - height / 2));
+    };
     follow();
     this.events.on('postupdate', follow);
     this.events.once('shutdown', () => this.events.off('postupdate', follow));
   }
 
   /** Opens another scene by touch or by key, and tells it where to bring the player back to. */
-  private addButton(y: number, label: string, key: string, scene: string): void {
+  private addButton(y: number, label: string, key: string, scene: 'collection' | 'choose-player'): void {
     const open = () => {
       if (this.leaving) return;
       this.leaving = true;

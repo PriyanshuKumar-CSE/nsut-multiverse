@@ -10,6 +10,8 @@ test('a new player chooses who they are, and is remembered', async ({ page }) =>
   await page.keyboard.type('fuck');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status')).toHaveText('Keep it clean. Pick another nickname.');
+  await page.keyboard.type('s');
+  await expect(page.getByRole('status')).toContainText('Others may see this');
   await expect(game(page)).toHaveAttribute('data-scene', 'choose-player');
 
   await page.getByLabel('Nickname').fill('Samosa King');
@@ -71,6 +73,8 @@ for (const { held, width, height } of [
 
       await page.getByLabel('Nickname').tap();
       await page.keyboard.type('Chai King');
+      await page.keyboard.press('Enter'); // the keyboard's Done key
+      await expect(page.getByLabel('Nickname')).not.toBeFocused();
       await page.getByText('Athlete').tap();
       await page.getByRole('button', { name: 'Enter campus' }).tap();
       await waitFor(page, 'hub');
