@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { isDemo } from './game-storage';
 import type { MissionInfo, MissionScene } from './mission';
 import { readMissions, type FinishedMission } from './mission-rules';
 import { playerProgress } from './player-progress';
@@ -28,7 +29,9 @@ export function playMission(from: Phaser.Scene, mission: MissionInfo): void {
     scene.sound.stopAll(); // sound belongs to the whole game, so it would play on
     scene.scene.start('result', { mission, result, earned: playerProgress.record(mission.id, result) });
   };
-  scene.prepareRun(mission, onFinish, planFromLink(window.location.search, Math.random));
+  // In a demo, the presenter chooses the Random Events.
+  const planned = isDemo ? undefined : planFromLink(window.location.search, Math.random);
+  scene.prepareRun(mission, onFinish, planned, isDemo);
   showing(from, { scene: sceneKey(mission), stage: '', outcome: '' });
   from.scene.start(sceneKey(mission));
 }

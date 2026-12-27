@@ -1,8 +1,9 @@
 import type Phaser from 'phaser';
+import { cueFor } from './demo';
 import type { Stage } from './mission';
 import { addCornerPotato, drawAsPotato } from './potato';
 import type { RandomEventData } from './random-event-scene';
-import { POTATO_MS, isDue, type Interruption, type PlannedEvent } from './random-events';
+import { POTATO_MS, isDue, type Interruption, type PlannedEvent, type RandomEvent } from './random-events';
 import { SCREEN } from './screen';
 import { showing } from './showing';
 import { addCentredText } from './text';
@@ -10,11 +11,13 @@ import { addCentredText } from './text';
 const EVENT_SCENE = 'random-event';
 const NOTICE_MS = 2000;
 
-/** Runs the Random Event planned for one attempt at a Mission. */
+/** Runs the Random Events in one attempt at a Mission: one planned, or any number on cue in a demo. */
 export class RandomEventRunner {
   #playedMs = 0;
   #stage?: Stage;
   #player?: Phaser.GameObjects.Sprite;
+  /** Asked for by the presenter, to happen after the next frame. */
+  #cue?: RandomEvent;
   #isInterrupted = false;
   /** Gives the Mission its controls back after an interruption. */
   #unblock?: () => void;
@@ -23,6 +26,7 @@ export class RandomEventRunner {
   constructor(
     private readonly mission: Phaser.Scene,
     private planned: PlannedEvent | undefined,
+    private readonly isDemo: boolean,
   ) {}
 
   setPlayer(sprite: Phaser.GameObjects.Sprite): void {
@@ -37,6 +41,7 @@ export class RandomEventRunner {
       showing(this.mission, { event: '' });
       // Not a timer, because a Mission may clear or slow down its own timers.
       this.mission.events.on('postupdate', this.#tick);
+      if (this.isDemo) window.addEventListener('keydown', this.#onKey, { capture: true });
       this.mission.events.once('shutdown', () => this.stop());
     }
     this.#stage = stage;
@@ -46,7 +51,9 @@ export class RandomEventRunner {
   /** The Mission is over, so nothing more may happen. */
   stop(): void {
     this.planned = undefined;
+    this.#cue = undefined;
     this.mission.events.off('postupdate', this.#tick);
+    window.removeEventListener('keydown', this.#onKey, { capture: true });
     this.#endPotato();
     if (this.#isInterrupted) this.mission.scene.stop(EVENT_SCENE);
     this.#endInterruption();
@@ -61,11 +68,33 @@ export class RandomEventRunner {
       if (potatoMs >= POTATO_MS) this.#endPotato();
     }
 
-    if (!this.planned || !this.#stage || !isDue(this.planned, this.#playedMs, this.#stage)) return;
-    const { event } = this.planned;
-    this.planned = undefined;
+    const event = this.#nextEvent();
+    if (!event) return;
     if (event === 'potato') this.#startPotato();
     else this.#interrupt(event);
+  };
+
+  /** A cue works in any stage. A planned Random Event must be due. */
+  #nextEvent(): RandomEvent | undefined {
+    if (this.#cue) {
+      const cue = this.#cue;
+      this.#cue = undefined;
+      return cue;
+    }
+    if (!this.planned || !this.#stage || !isDue(this.planned, this.#playedMs, this.#stage)) return undefined;
+    const { event } = this.planned;
+    this.planned = undefined;
+    return event;
+  }
+
+  /** Hears the presenter's keys before the Mission does, and keeps them from it. */
+  readonly #onKey = (key: KeyboardEvent): void => {
+    const isTyping = key.target instanceof Element && key.target.matches('input, textarea, select');
+    const cue = isTyping ? undefined : cueFor(key);
+    if (!cue) return;
+    key.stopImmediatePropagation();
+    key.preventDefault();
+    if (!key.repeat && !this.#isInterrupted && !this.#potato) this.#cue = cue;
   };
 
   #startPotato(): void {

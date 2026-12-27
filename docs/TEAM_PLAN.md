@@ -406,6 +406,29 @@ DoodleNet doesn't know samosas, so **a triangle is a samosa**. A dash, or any ob
 
 **Demo Mode** is a hidden switch for judging. Each Mission plays only its demo stage, a Random Event can be triggered on cue, and Attendance starts one win short of the Final Portal.
 
+**To switch it on,** add `?demo` to the end of the link. Refresh the page to start again for the next judge. Nothing in a demo is saved, so your real progress is safe.
+
+| During a Mission, press | To start |
+|---|---|
+| Shift+P | Potato Mode |
+| Shift+Q | Surprise Quiz |
+| Shift+R | Attendance Police raid |
+
+These need a keyboard, so present from a laptop. In a demo, Random Events never happen by themselves.
+
+APJ already counts as won, so winning it by accident won't open the Final Portal early.
+
+**To run it without the internet,** do this once on the laptop while you're online:
+
+```bash
+git switch main
+git pull
+npm install
+npm run build
+```
+
+Then, at the venue, run `npm run preview` and open `http://localhost:4173/?demo`.
+
 1. **Hub:** walk around and show the nine Portals.
 2. **APJ:** start running. Potato Mode hits, and we carry on as a potato.
 3. **Lose on purpose:** show the funny Title and the Aura loss.

@@ -20,11 +20,20 @@ it.each(folders)('%s has the files every Mission needs', (folder) => {
   expect(needed.filter((file) => !has(file)), `Missing from src/missions/${folder}`).toEqual([]);
 });
 
-it.each(folders)('%s has all the art and sound it uses', (folder) => {
-  const code = readdirSync(join(import.meta.dirname, folder))
+const codeIn = (folder: string) =>
+  readdirSync(join(import.meta.dirname, folder))
     .filter((file) => file.endsWith('.ts'))
     .map((file) => readFileSync(join(import.meta.dirname, folder, file), 'utf8'))
     .join('\n');
+
+it.each(folders)('%s works with the internet switched off', (folder) => {
+  const links = [...codeIn(folder).matchAll(/['"`]((?:https?:)?\/\/[^'"`\s]+)/g)].map((match) => match[1]!);
+  const outside = links.filter((link) => !link.startsWith('http://www.w3.org/')); // only a name, never loaded
+  expect(outside, 'Copy these into your assets folder instead of loading them from').toEqual([]);
+});
+
+it.each(folders)('%s has all the art and sound it uses', (folder) => {
+  const code = codeIn(folder);
   const used = [...code.matchAll(/['"`](\/?assets\/[^'"`$]+\.\w+)['"`]/g)].map((match) => match[1]!);
 
   expect(used.filter((path) => path.startsWith('/')), 'Remove the "/" at the start of').toEqual([]);

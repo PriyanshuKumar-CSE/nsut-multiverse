@@ -69,6 +69,6 @@ export abstract class MissionScene extends Phaser.Scene {
     this.isDemo = isDemo;
     this.startStage = isDemo ? mission.demoStage : 1;
     this.#run = new MissionRun(mission, onFinish);
-    this.#randomEvents = new RandomEventRunner(this, plannedEvent);
+    this.#randomEvents = new RandomEventRunner(this, plannedEvent, isDemo);
   }
 }

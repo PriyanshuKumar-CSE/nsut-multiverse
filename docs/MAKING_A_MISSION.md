@@ -85,7 +85,19 @@ If your Mission needs typing, add your text box straight to `document.body`, so 
 
 Held keys and fingers are let go when the Mission pauses. For keys, use `addKey` as shown above. If you use holding, listen for `this.input.on('pointerup', ...)`, not `pointerup` on one object.
 
-## 6. Check it and send it
+## 6. Try Demo Mode
+
+Judges see only your demo stage. Open `?mission=canteen&demo` and check that:
+
+- your Mission starts at the `demoStage` you set in `index.ts`
+- it ends with a win or a loss after that one stage
+- it copes with Random Events: press **Shift+P** for Potato Mode, **Shift+Q** for a quiz and **Shift+R** for a raid
+
+The demo runs with the internet switched off, so keep everything your Mission loads in your assets folder. Don't load anything from another website.
+
+Nothing you do in Demo Mode is saved.
+
+## 7. Check it and send it
 
 ```bash
 npm run check
