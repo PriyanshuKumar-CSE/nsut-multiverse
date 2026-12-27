@@ -3,7 +3,7 @@ import type { FinishedMission } from './mission-rules';
 
 // What the player has earned, and how it is saved. No Phaser here.
 
-const AURA = { firstWin: 500, repeatWin: 100, loss: -300 } as const;
+export const AURA = { firstWin: 500, repeatWin: 100, loss: -300 } as const;
 
 export interface Progress {
   readonly aura: number;
@@ -65,6 +65,11 @@ export class ProgressStore {
 
   read(): Progress {
     return this.#save.read() ?? NEW_PROGRESS;
+  }
+
+  /** Replaces everything, for the start of a demo. */
+  startFrom(progress: Progress): void {
+    this.#save.write(progress);
   }
 
   record(missionId: string, result: FinishedMission): Reward {

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { SCREEN } from '../src/core/screen';
 import { expect, test } from './game-test';
-import { game, openGame, press, tap, waitFor } from './play';
+import { game, openGame, press, tap, waitFor, waitForEvent } from './play';
 
 // An idle player loses the sample after 4 seconds of play, and these events start after 2.
 
@@ -29,15 +29,6 @@ async function expectTimeBetween(page: Page, from: string, to: string, ms: numbe
   const end = times.find(([event], index) => index > start && event === to);
   const passed = (end?.[1] ?? 0) - (times[start]?.[1] ?? 0);
   expect(Math.abs(passed - ms)).toBeLessThan(250);
-}
-
-/** Gives the page a little game time until this is the Random Event on screen. */
-async function waitForEvent(page: Page, event: string): Promise<void> {
-  for (let waited = 0; waited < 12_000; waited += 100) {
-    if ((await game(page).getAttribute('data-event')) === event) return;
-    await page.clock.runFor(100);
-  }
-  await expect(game(page)).toHaveAttribute('data-event', event);
 }
 
 /** The question is random, so the answer may be right or wrong, but the Aura must match. */
