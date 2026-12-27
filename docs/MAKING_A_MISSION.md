@@ -44,7 +44,7 @@ The game shows your instructions before the Mission and the result screen after 
 
 **Don't write a `constructor`.** Your Mission doesn't need one.
 
-**For timers,** use `this.time`, or the `delta` given to `update()`. Never use `setTimeout` or `Date.now()`.
+**For timers,** use `this.time`, or the `delta` given to `update()`. Never use `setTimeout`, `Date.now()`, `this.time.now` or the `time` given to `update()`, because they keep counting while the Mission is paused.
 
 **For keys,** use `this.input.keyboard?.addKey('SPACE').on('down', ...)`, and add a touch control that does the same thing.
 
@@ -70,7 +70,20 @@ Make the player with `this.physics.add.sprite(...)`. Phaser's Arcade Physics is 
 
 **For sound,** load and play it as usual. The core stops all sound when you call `finish()`.
 
-## 5. Check it and send it
+## 5. Try the Random Events
+
+A Surprise Quiz, Potato Mode or an Attendance Police raid may interrupt your Mission. The core runs them, so you don't build anything. Just check that your Mission copes. Add one of these to your link to make it happen after 2 seconds:
+
+- `?mission=canteen&event=quiz`
+- `?mission=canteen&event=raid`
+- `?mission=canteen&event=potato`
+- `?mission=canteen&event=none` for no interruptions
+
+After a quiz or raid, everything should carry on exactly where it was. In Potato Mode, your player should become a potato. If the potato appears in the corner instead, you haven't called `this.setPlayer(sprite)`.
+
+Held keys and fingers are let go when the Mission pauses. If you use hold or drag, listen for `this.input.on('pointerup', ...)`, not `pointerup` on one object.
+
+## 6. Check it and send it
 
 ```bash
 npm run check

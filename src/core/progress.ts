@@ -72,6 +72,14 @@ export class ProgressStore {
     this.#save.write(earned.progress);
     return earned;
   }
+
+  /** Changes Aura outside a Mission's result, and returns the new total. */
+  addAura(change: number): number {
+    const progress = this.read();
+    const aura = progress.aura + change;
+    this.#save.write({ ...progress, aura });
+    return aura;
+  }
 }
 
 function isProgress(saved: unknown): saved is Progress {

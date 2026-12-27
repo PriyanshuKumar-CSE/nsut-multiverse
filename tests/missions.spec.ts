@@ -10,7 +10,7 @@ const ANYWHERE = { x: SCREEN.width / 2, y: 300 };
 const START = { x: SCREEN.width / 2, y: 400 };
 
 test.beforeEach(async ({ page }) => {
-  await openGame(page, './?mission=sample');
+  await openGame(page, './?mission=sample&event=none');
 });
 
 async function expectFreshStart(page: Page): Promise<void> {

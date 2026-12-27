@@ -128,6 +128,13 @@ describe('saving', () => {
     });
   });
 
+  it('adds the Aura from a Random Event and keeps everything else', () => {
+    const storage = fakeStorage();
+    new ProgressStore(storage).record('canteen', win);
+    expect(new ProgressStore(storage).addAura(-100)).toBe(400);
+    expect(new ProgressStore(storage).read()).toEqual({ aura: 400, won: ['canteen'], titles: { canteen: ['won'] } });
+  });
+
   it.each([
     ['cut off', '{"aura":500,"won":['],
     ['not an object', '7'],
