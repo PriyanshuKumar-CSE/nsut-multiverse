@@ -7,6 +7,7 @@
   color: #fff;
   font: 16px monospace;
   user-select: none;
+  outline: none;
 }
 
 .web-page main {

@@ -29,7 +29,7 @@ export function playMission(from: Phaser.Scene, mission: MissionInfo): void {
   const onFinish = (result: FinishedMission) => {
     scene.sound.stopAll(); // sound belongs to the whole game, so it would play on
     const earned = playerProgress.record(mission.id, result);
-    void saveScore(); // the result screen doesn't wait for the internet
+    saveScore();
     scene.scene.start('result', { mission, result, earned });
   };
   // In a demo, the presenter chooses the Random Events.

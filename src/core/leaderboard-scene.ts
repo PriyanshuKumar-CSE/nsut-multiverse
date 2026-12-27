@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { currentPlayer } from './current-player';
-import { deviceScores, onlineScores, saveScore } from './leaderboard';
+import { deviceScores, onlineScores, sendScore } from './leaderboard';
 import { BRANCHES, isBranch } from './player';
 import { formatAura } from './progress';
 import { isSamePlayer, rank, type Score } from './scores';
@@ -47,26 +47,25 @@ export class LeaderboardScene extends Phaser.Scene {
     const note = find(page, '.note', HTMLElement);
     const rows = find(page, 'tbody', HTMLTableSectionElement);
 
-    const saved = saveScore();
+    sendScore();
     /** Online scores already seen, to show while asking for a branch. */
     let seen: Score[] | undefined;
-    let latestAsk = 0;
+    let latest = 0;
 
     const show = async () => {
       const branch = isBranch(select.value) ? select.value : undefined;
-      const ask = (latestAsk += 1);
+      const turn = (latest += 1);
       note.textContent = NOTES.looking;
       showScores(rows, seen ? rank(seen, branch) : deviceScores.top(branch));
 
-      await saved;
       const online = await onlineScores.top(branch);
-      if (ask !== latestAsk) return; // another branch was chosen, or the player left
+      if (turn !== latest) return; // another branch was chosen, or the player left
       note.textContent = online ? NOTES.online : NOTES.device;
       seen = online && rank([...(seen ?? []), ...online]);
       showScores(rows, online ?? deviceScores.top(branch));
     };
     select.addEventListener('change', () => void show());
-    this.events.once('shutdown', () => (latestAsk += 1));
+    this.events.once('shutdown', () => (latest += 1));
     void show();
 
     const leave = () => this.scene.start('hub', { at });

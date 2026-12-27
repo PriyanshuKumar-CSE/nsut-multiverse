@@ -5,6 +5,7 @@ import './web-page.css';
 export function openWebPage(scene: Phaser.Scene, html: string): HTMLElement {
   const page = document.createElement('div');
   page.className = 'web-page';
+  page.tabIndex = -1; // so its keys still work after a click on plain text
   page.innerHTML = `<main>${html}</main>`;
   document.body.append(page);
 

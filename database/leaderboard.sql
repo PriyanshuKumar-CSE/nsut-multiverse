@@ -1,6 +1,6 @@
 -- The online leaderboard. Paste all of this into Supabase's SQL Editor and choose Run.
 -- Running it again is safe and keeps the scores.
--- The limits here match src/core/player.ts. A test checks them.
+-- The limits here match src/core/player.ts and scores.ts. A test checks that everything the game allows fits.
 
 create table if not exists public.scores (
   nickname text not null

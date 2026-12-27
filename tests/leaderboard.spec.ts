@@ -8,7 +8,7 @@ const SAVED = [
   { nickname: 'Tester', aura: 700 },
   { nickname: 'Chai King', branch: 'IT', aura: 900 },
 ];
-const LABEL = { x: SCREEN.width - 60, y: 154 };
+const LEADERBOARD_BUTTON = { x: SCREEN.width - 60, y: 154 };
 
 test.beforeEach(async ({ page }) => {
   await page.route('https://*.supabase.co/**', () => undefined); // never answers, and never reaches the real scores
@@ -39,9 +39,19 @@ test('without the internet, the scores on the device are shown at once', async (
   await page.getByLabel('Show').selectOption('BT');
   await expect(rows(page)).toHaveText(['No scores here yet. This could be you.']);
 
+  await page.getByRole('status').click(); // Escape must still work after a click
   await page.keyboard.press('Escape');
   await waitFor(page, 'hub');
   await expect(page.locator('table')).toHaveCount(0);
+});
+
+test('opening the leaderboard under a new nickname adds nothing', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('nsut-multiverse:progress', '{"aura":3000,"won":[],"titles":{}}');
+    localStorage.setItem('nsut-multiverse:player', '{"nickname":"Riya","avatar":"coder"}');
+  });
+  await openLeaderboard(page);
+  await expect(rows(page)).toHaveText(['1Chai KingIT900', '2Tester-700']);
 });
 
 test('online scores replace the ones on the device, and nothing is sent from a laptop', async ({ page }) => {
@@ -87,7 +97,7 @@ for (const [name, viewport] of [
     test.use({ hasTouch: true, isMobile: true, viewport });
 
     test('the leaderboard opens and closes by touch', async ({ page }) => {
-      await openLeaderboard(page, () => tap(page, LABEL));
+      await openLeaderboard(page, () => tap(page, LEADERBOARD_BUTTON));
       await expect(rows(page).first()).toBeInViewport();
       const tooWide = await page.locator('.web-page').evaluate((shown) => shown.scrollWidth > shown.clientWidth);
       expect(tooWide).toBe(false);

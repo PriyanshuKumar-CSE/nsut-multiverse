@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BRANCHES, NICKNAME_LENGTH } from './player';
+import { MOST_AURA } from './scores';
 
 // Runs database/leaderboard.sql in a real Postgres, as a player with only the publishable key.
 
@@ -52,8 +53,14 @@ describe('the online leaderboard', () => {
     expect(await scores()).toHaveLength(2);
   });
 
+  it('accepts the most and least Aura the game allows', async () => {
+    await send('Highest', '', MOST_AURA);
+    await send('Lowest', '', -MOST_AURA);
+    expect(await scores()).toHaveLength(2);
+  });
+
   it.each([
-    ['a nickname that is too short', 'a', '', 0],
+    ['a nickname that is too short', 'a'.repeat(NICKNAME_LENGTH.shortest - 1), '', 0],
     ['a nickname that is too long', 'a'.repeat(NICKNAME_LENGTH.longest + 1), '', 0],
     ['code in a nickname', '<b>hi</b>', '', 0],
     ['a nickname on two lines', 'hi\nthere', '', 0],
@@ -62,8 +69,8 @@ describe('the online leaderboard', () => {
     ['no nickname', null, '', 0],
     ['an unknown branch', 'Tester', 'Hogwarts', 0],
     ['no branch at all', 'Tester', null, 0],
-    ['impossibly high Aura', 'Tester', '', 100_001],
-    ['impossibly low Aura', 'Tester', '', -100_001],
+    ['impossibly high Aura', 'Tester', '', MOST_AURA + 1],
+    ['impossibly low Aura', 'Tester', '', -MOST_AURA - 1],
     ['Aura too big for the database', 'Tester', '', '99999999999'],
     ['no Aura', 'Tester', '', null],
   ])('rejects %s', async (_problem, nickname, branch, aura) => {

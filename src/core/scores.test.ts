@@ -3,13 +3,13 @@ import { OnlineScores, PROJECT } from './online-scores';
 import { ScoreStore, rank, type Score } from './scores';
 
 const cse: Score = { nickname: 'Samosa King', branch: 'CSE', aura: 500 };
-const it1: Score = { nickname: 'Chai King', branch: 'IT', aura: 900 };
+const chaiKing: Score = { nickname: 'Chai King', branch: 'IT', aura: 900 };
 const shy: Score = { nickname: 'Shy', aura: -300 };
 
-describe('ranking', () => {
+describe('scores in order', () => {
   it('puts the most Aura first, then goes by nickname', () => {
     const tied: Score = { nickname: 'Amit', aura: 500 };
-    expect(rank([shy, cse, it1, tied])).toEqual([it1, tied, cse, shy]);
+    expect(rank([shy, cse, chaiKing, tied])).toEqual([chaiKing, tied, cse, shy]);
   });
 
   it('keeps the best Aura for each nickname and branch', () => {
@@ -18,8 +18,8 @@ describe('ranking', () => {
   });
 
   it('can show one branch', () => {
-    expect(rank([cse, it1, shy], 'IT')).toEqual([it1]);
-    expect(rank([cse, it1, shy], 'BT')).toEqual([]);
+    expect(rank([cse, chaiKing, shy], 'IT')).toEqual([chaiKing]);
+    expect(rank([cse, chaiKing, shy], 'BT')).toEqual([]);
   });
 });
 
@@ -49,6 +49,18 @@ describe('scores on the device', () => {
       expect(new ScoreStore(fakeStorage(saved)).top()).toEqual([]);
     },
   );
+
+  it('leave out only the entries that are damaged or no longer allowed', () => {
+    const saved = [{ nickname: 'fuck', aura: 9 }, cse, { nickname: 'Sam', aura: 1e9 }, shy];
+    expect(new ScoreStore(fakeStorage(JSON.stringify(saved))).top()).toEqual([cse, shy]);
+  });
+
+  it('can be found for one player', () => {
+    const store = new ScoreStore(fakeStorage());
+    store.add(cse);
+    expect(store.of({ nickname: 'Samosa King', branch: 'CSE' })).toEqual(cse);
+    expect(store.of({ nickname: 'Samosa King' })).toBeUndefined();
+  });
 
   it('never fill up the device', () => {
     const store = new ScoreStore(fakeStorage());
