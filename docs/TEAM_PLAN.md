@@ -6,6 +6,29 @@ We are building a funny 2D browser game about NSUT life. You walk around a virtu
 
 **If you own a Mission, read these three parts:** [How we work](#3-how-we-work), [Mission rules](#4-mission-rules), and your own brief in [section 5](#5-mission-briefs). Words like Hub, Dimension and Aura are defined in [GLOSSARY.md](../GLOSSARY.md).
 
+### Links
+
+| What | Where |
+|---|---|
+| Play the game | https://priyanshukumar-cse.github.io/nsut-multiverse/ |
+| Code | https://github.com/PriyanshuKumar-CSE/nsut-multiverse |
+| Set up your laptop and send your work | [README](../README.md) |
+| Build your Mission, step by step | [Making a Mission](MAKING_A_MISSION.md) |
+
+### Where we are (28 December)
+
+**The core is ready, so you can build your whole Mission now.** The Hub, all nine Portals, Aura, Cards, Titles, saving, Random Events, the Final Portal, graduation and Demo Mode all work on the live site. There is also a small sample Mission to copy.
+
+**Still to come:** all nine Missions and the online leaderboard. Until your Mission merges, its Portal shows an "Under Construction" screen.
+
+### Start here
+
+1. Set up your laptop with the [README](../README.md).
+2. Play the sample: run `npm run dev`, open the link it prints and add `?mission=sample` to the end.
+3. Read your brief in [section 5](#5-mission-briefs).
+4. Follow [Making a Mission](MAKING_A_MISSION.md).
+5. Open a pull request as soon as stage 1 works.
+
 ---
 
 ## 1. The game
@@ -70,14 +93,14 @@ Fill in the names. If there are fewer owners than Missions, take them from the t
 
 | When | What |
 |---|---|
-| First | Core lead builds the shared core and one sample Mission. Owners start on their game logic and art straight away (see below). |
-| Until 4 Jan, night | Build Missions. |
+| Done | The shared core and one sample Mission. |
+| Now until 4 Jan, night | Build Missions. Open your first pull request early. |
 | 5–8 Jan | Fixes, playtesting, Demo Mode and demo practice only. No new Missions. |
 | 9 Jan | Final submission. |
 
 **Cut rule:** a Mission that can't be played from start to finish on the night of 4 January shows a funny "Under Construction" screen instead. The leaderboard is built last and follows the same rule: if it isn't ready, we show scores saved on the device.
 
-**You don't have to wait for the core.** Your `logic.ts` file doesn't depend on it, so you can write and test the rules of your Mission on day one.
+**Start with `logic.ts`.** It holds the rules of your Mission and needs no art or Phaser, so you can write and test it on day one.
 
 ---
 
@@ -92,11 +115,35 @@ Fill in the names. If there are fewer owners than Missions, take them from the t
    - `public/assets/missions/<folder>/` for art and sound
 4. Need a change in the core or a new package? Ask the core lead. Don't edit it yourself.
 5. Run `npm run check`, then open a pull request.
-6. It merges when the automatic checks pass and the core lead approves.
+6. It merges when the automatic checks pass and the core lead approves. The live site then updates by itself in about five minutes.
 
 **Open your first pull request early, even with only stage 1 working.** One person reviews everything, so nine finished Missions arriving on the night of 4 January will not all get in.
 
 **Never commit passwords or secret keys.** The repo is public.
+
+### Links for testing
+
+Add one of these to the end of your game link, then choose **Play**. Swap `canteen` for your folder name.
+
+| Add this | What it does |
+|---|---|
+| `?mission=canteen` | Skips the Hub and opens your Mission |
+| `?mission=canteen&event=quiz` | Starts a Surprise Quiz after 2 seconds |
+| `?mission=canteen&event=raid` | Starts an Attendance Police raid after 2 seconds |
+| `?mission=canteen&event=potato` | Starts Potato Mode after 2 seconds |
+| `?mission=canteen&event=none` | Turns Random Events off |
+| `?mission=canteen&demo` | Plays only your demo stage, as judges will see it |
+
+**To test on your phone,** connect it to the same Wi-Fi as your laptop, run `npm run dev` and open the "Network" link it prints.
+
+### What the automatic checks look for
+
+- your folder has the right name and all the required files
+- your `index.ts` details are filled in
+- your art and sound files exist, and nothing comes from another website
+- all the code compiles, all the tests pass and the game still starts
+
+They can't tell whether your Mission is fun, fair or finished. Play it yourself, with a keyboard and on a phone.
 
 ### Art
 
@@ -119,6 +166,10 @@ Every Mission must:
 - [ ] restart cleanly from stage 1, ten times in a row
 - [ ] name one stage that works alone in about 30 seconds, for **Demo Mode**
 - [ ] use text or shapes as well as colour for anything important
+- [ ] keep all its art, sound and data in your assets folder, because the demo runs without the internet
+- [ ] carry on correctly after each Random Event
+
+**Sizes that fit the screen:** a square card picture, a card `line` under 45 characters and Titles under 28 characters. List your best Title first, because graduation shows the player's best ones.
 
 ### Files in your folder
 
@@ -135,10 +186,10 @@ The core finds your folder automatically. There is no shared list to edit, so th
 
 ### How your Mission plugs in
 
-This is the agreed shape. The core will provide these types.
+The core provides these types. [Making a Mission](MAKING_A_MISSION.md) explains how to use each one.
 
 ```ts
-// src/core/mission.ts (written by the core lead; don't edit)
+// src/core/mission.ts (don't edit)
 export interface MissionInfo {
   id: string;                      // same as your folder name
   name: string;                    // "The Last Samosa"
@@ -450,7 +501,7 @@ If the judge loses in DoD, let them retry. Losing is part of the joke.
 
 ## 7. Notes for the core lead
 
-**Build in this order:**
+**Build order.** Steps 1 to 7 are done. Only the leaderboard is left.
 
 1. Project setup, automatic tests, GitHub Pages and `main` protection
 2. `MissionScene`, `finish()`, result screen and one tiny sample Mission. **This unblocks everyone else.**
@@ -460,6 +511,12 @@ If the judge loses in DoD, let them retry. Losing is part of the joke.
 6. Random Events
 7. Demo Mode
 8. Online leaderboard
+
+**On the night of 4 January**
+
+1. Merge the last Missions that can be played from start to finish.
+2. For a merged Mission that isn't good enough, change `status` to `'teaser'` in its `index.ts`. Its Portal then shows "Under Construction". A Mission that never merged does this by itself.
+3. Rehearse the demo with the real Missions. The Final Portal counts only playable Dimensions, so the number of wins needed changes by itself.
 
 **Details to get right**
 
