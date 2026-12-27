@@ -5,6 +5,7 @@ import { GraduationScene } from './core/graduation-scene';
 import { HowToPlayScene } from './core/how-to-play-scene';
 import { HubScene } from './core/hub-scene';
 import { addMissionScenes } from './core/missions';
+import { RandomEventScene } from './core/random-event-scene';
 import { ResultScene } from './core/result-scene';
 import { SCREEN } from './core/screen';
 import { TitleScene } from './core/title-scene';
@@ -29,6 +30,7 @@ const game = new Phaser.Game({
     CollectionScene,
     UnderConstructionScene,
     HowToPlayScene,
+    RandomEventScene,
     ResultScene,
     GraduationScene,
   ],

@@ -3,7 +3,7 @@ import { expect, test } from './game-test';
 import { game, openGame, press, tap, waitFor } from './play';
 
 test('Aura is saved when the page is refreshed', async ({ page }) => {
-  await openGame(page, './?mission=sample');
+  await openGame(page, './?mission=sample&event=none');
   await press(page, 'Enter');
   await waitFor(page, 'how-to-play');
   await press(page, 'Enter');

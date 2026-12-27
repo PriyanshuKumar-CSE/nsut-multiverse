@@ -11,6 +11,7 @@ export function showing(
     attendance?: string;
     nickname?: string;
     avatar?: string;
+    event?: string;
   },
 ): void {
   const page = scene.game.canvas.parentElement;

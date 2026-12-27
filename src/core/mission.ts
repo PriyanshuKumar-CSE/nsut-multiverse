@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { MissionRun, type FinishedMission } from './mission-rules';
+import { RandomEventRunner } from './random-event-runner';
+import type { PlannedEvent } from './random-events';
 import { showing } from './showing';
 
 export type Stage = 1 | 2 | 3;
@@ -38,17 +40,22 @@ export abstract class MissionScene extends Phaser.Scene {
   protected isDemo = false;
 
   #run?: MissionRun;
+  #randomEvents?: RandomEventRunner;
 
-  /** Tells the core which sprite is the player. Has no effect until Potato Mode is built (#7). */
-  protected setPlayer(_sprite: Phaser.GameObjects.Sprite): void {}
+  /** Tells the core which sprite is the player. Potato Mode turns it into a potato. Call it again if you replace the sprite. */
+  protected setPlayer(sprite: Phaser.GameObjects.Sprite): void {
+    this.#randomEvents?.setPlayer(sprite);
+  }
 
   /** Call as each stage begins. */
   protected stageStarted(stage: Stage): void {
     showing(this, { stage: String(stage) });
+    this.#randomEvents?.stageStarted(stage);
   }
 
   /** Call once, at the end. The core does the rest. */
   protected finish(result: MissionResult): void {
+    this.#randomEvents?.stop();
     this.#run?.finish(result);
   }
 
@@ -56,10 +63,12 @@ export abstract class MissionScene extends Phaser.Scene {
   prepareRun(
     mission: MissionInfo,
     onFinish: (result: FinishedMission) => void,
+    plannedEvent?: PlannedEvent,
     isDemo = false,
   ): void {
     this.isDemo = isDemo;
     this.startStage = isDemo ? mission.demoStage : 1;
     this.#run = new MissionRun(mission, onFinish);
+    this.#randomEvents = new RandomEventRunner(this, plannedEvent);
   }
 }

@@ -41,7 +41,7 @@ test('a player with enough Attendance graduates and returns to the Hub', async (
 
 test('a player without a nickname can still graduate', async ({ page }) => {
   await openWithEverythingWon(page);
-  await openGameAsNewPlayer(page, './?mission=sample');
+  await openGameAsNewPlayer(page, './?mission=sample&event=none');
   await press(page, 'Enter');
   await waitFor(page, 'how-to-play');
   await press(page, 'ArrowDown');
