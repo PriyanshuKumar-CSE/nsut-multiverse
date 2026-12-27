@@ -37,7 +37,7 @@ Keep Phaser out of this file. It should only answer questions like "is the playe
 | `this.startStage` | To know which stage to begin with |
 | `this.stageStarted(2)` | As each stage begins, including the first |
 | `this.isDemo` | If true, finish after that one stage |
-| `this.setPlayer(sprite)` | Once, if your Mission has a player character |
+| `this.setPlayer(sprite)` | If your Mission has a player character. Call it again if you replace the sprite |
 | `this.finish({ ... })` | Once, when the player wins or loses |
 
 The game shows your instructions before the Mission and the result screen after it, so don't build those. It also adds up Aura and saves Cards and Titles.
@@ -81,7 +81,9 @@ A Surprise Quiz, Potato Mode or an Attendance Police raid may interrupt your Mis
 
 After a quiz or raid, everything should carry on exactly where it was. In Potato Mode, your player should become a potato. If the potato appears in the corner instead, you haven't called `this.setPlayer(sprite)`.
 
-Held keys and fingers are let go when the Mission pauses. If you use hold or drag, listen for `this.input.on('pointerup', ...)`, not `pointerup` on one object.
+If your Mission needs typing, add your text box straight to `document.body`, so the core can hide it during a quiz or raid. Remove it when your scene shuts down.
+
+Held keys and fingers are let go when the Mission pauses. For keys, use `addKey` as shown above. If you use holding, listen for `this.input.on('pointerup', ...)`, not `pointerup` on one object.
 
 ## 6. Check it and send it
 

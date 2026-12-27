@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { makePicture } from './picture';
 import { SCREEN } from './screen';
 
-const TEXTURE = 'potato';
+const TEXTURE = 'core-potato';
 
 type Draw = (
   renderer: unknown,

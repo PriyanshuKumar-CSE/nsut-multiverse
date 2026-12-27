@@ -42,7 +42,7 @@ export abstract class MissionScene extends Phaser.Scene {
   #run?: MissionRun;
   #randomEvents?: RandomEventRunner;
 
-  /** Tells the core which sprite is the player. Potato Mode turns it into a potato. */
+  /** Tells the core which sprite is the player. Potato Mode turns it into a potato. Call it again if you replace the sprite. */
   protected setPlayer(sprite: Phaser.GameObjects.Sprite): void {
     this.#randomEvents?.setPlayer(sprite);
   }

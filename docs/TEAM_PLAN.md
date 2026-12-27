@@ -39,7 +39,7 @@ Aura can go below zero.
 The core runs these, so Mission owners do not build them. At most one happens per Mission, never in stage 3, and the Mission is paused during a quiz or raid.
 
 - **Surprise Quiz:** one silly question, three answers, five seconds.
-- **Potato Mode:** the player turns into a potato for ten seconds. Nothing else changes.
+- **Potato Mode:** the player turns into a potato for ten seconds, or until stage 3 starts. Nothing else changes.
 - **Attendance Police raid:** tap "Present, sir!" five times in three seconds.
 
 ### Not in this version

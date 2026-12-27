@@ -25,7 +25,10 @@ export function addMenu(scene: Phaser.Scene, items: MenuItem[]): void {
     if (state === 'waiting') quiet.elapsed = 0;
   };
   scene.input.on('pointerdown', keepWaiting);
-  scene.input.keyboard?.on('keydown', keepWaiting);
+  // Holding a key isn't mashing, so its repeats don't count.
+  scene.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
+    if (!event.repeat) keepWaiting();
+  });
 
   const choose = (index: number) => {
     if (state !== 'ready') return;

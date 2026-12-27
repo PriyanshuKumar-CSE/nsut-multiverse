@@ -15,6 +15,10 @@
         overflow: hidden;
         background: #160c2e;
       }
+      /* A Mission's web form must not cover a Surprise Quiz or raid. */
+      body.interrupted > :not(#game) {
+        visibility: hidden;
+      }
       canvas {
         touch-action: none;
       }

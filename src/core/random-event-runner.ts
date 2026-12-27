@@ -16,7 +16,9 @@ export class RandomEventRunner {
   #stage?: Stage;
   #player?: Phaser.GameObjects.Sprite;
   #isInterrupted = false;
-  #potato?: { startedAt: number; remove: () => void };
+  /** Gives the Mission its controls back after an interruption. */
+  #unblock?: () => void;
+  #potato?: { startedAt: number; remove: () => void; notice: Phaser.GameObjects.Text };
 
   constructor(
     private readonly mission: Phaser.Scene,
@@ -47,13 +49,17 @@ export class RandomEventRunner {
     this.mission.events.off('postupdate', this.#tick);
     this.#endPotato();
     if (this.#isInterrupted) this.mission.scene.stop(EVENT_SCENE);
-    this.#isInterrupted = false;
+    this.#endInterruption();
   }
 
   /** Runs after each frame of play, but not while the Mission is paused. */
   readonly #tick = (_time: number, delta: number): void => {
     this.#playedMs += delta;
-    if (this.#potato && this.#playedMs >= this.#potato.startedAt + POTATO_MS) this.#endPotato();
+    if (this.#potato) {
+      const potatoMs = this.#playedMs - this.#potato.startedAt;
+      if (potatoMs >= NOTICE_MS) this.#potato.notice.setVisible(false);
+      if (potatoMs >= POTATO_MS) this.#endPotato();
+    }
 
     if (!this.planned || !this.#stage || !isDue(this.planned, this.#playedMs, this.#stage)) return;
     const { event } = this.planned;
@@ -64,24 +70,18 @@ export class RandomEventRunner {
 
   #startPotato(): void {
     const remove = this.#player?.active ? drawAsPotato(this.#player) : addCornerPotato(this.mission);
-    this.#potato = { startedAt: this.#playedMs, remove };
-    const notice = addCentredText(this.mission, SCREEN.height / 2, 'POTATO MODE!', 56, '#ffd84d')
+    const notice = addCentredText(this.mission, SCREEN.height - 32, 'POTATO MODE!', 36, '#ffd84d')
       .setStroke('#160c2e', 10)
       .setScrollFactor(0)
       .setDepth(1000);
-    this.mission.tweens.add({
-      targets: notice,
-      alpha: 0,
-      delay: NOTICE_MS / 2,
-      duration: NOTICE_MS / 2,
-      onComplete: () => notice.destroy(),
-    });
+    this.#potato = { startedAt: this.#playedMs, remove, notice };
     showing(this.mission, { event: 'potato' });
   }
 
   #endPotato(): void {
     if (!this.#potato) return;
     this.#potato.remove();
+    this.#potato.notice.destroy();
     this.#potato = undefined;
     showing(this.mission, { event: '' });
   }
@@ -91,6 +91,7 @@ export class RandomEventRunner {
     letGo(this.mission);
     if (!this.#isInterrupted) return; // letting go finished the Mission
 
+    this.#unblock = blockControls(this.mission);
     const sounds = this.mission.sound.getAllPlaying();
     for (const sound of sounds) sound.pause();
     this.mission.scene.pause();
@@ -98,7 +99,7 @@ export class RandomEventRunner {
     const data: RandomEventData = {
       event,
       onClose: () => {
-        this.#isInterrupted = false;
+        this.#endInterruption();
         for (const sound of sounds) sound.resume();
         this.mission.scene.resume();
       },
@@ -106,10 +107,46 @@ export class RandomEventRunner {
     this.mission.scene.launch(EVENT_SCENE, data);
     this.mission.scene.bringToTop(EVENT_SCENE);
   }
+
+  #endInterruption(): void {
+    this.#isInterrupted = false;
+    this.#unblock?.();
+    this.#unblock = undefined;
+  }
 }
 
 /** A paused Mission never hears a finger or key lift, so tell it now or it may stay stuck. */
 function letGo({ input }: Phaser.Scene): void {
-  for (const pointer of input.manager.pointers) if (pointer.isDown) input.emit('pointerup', pointer, []);
+  // Phaser's own way to end a drag. Its types leave this out.
+  const drags = input as unknown as { processDragUpEvent(pointer: Phaser.Input.Pointer): void };
+  for (const pointer of input.manager.pointers) {
+    if (!pointer.isDown) continue;
+    drags.processDragUpEvent(pointer);
+    input.emit('pointerup', pointer, []);
+  }
   for (const key of input.keyboard?.keys ?? []) if (key?.isDown) key.reset().emit('up', key);
+}
+
+/** Stops the Mission hearing anything, and hides any web form it has. Returns a way to undo that. */
+function blockControls({ input }: Phaser.Scene): () => void {
+  const { keyboard } = input;
+  const before = {
+    input: input.enabled,
+    keyboard: keyboard?.enabled ?? false,
+    captures: keyboard?.manager.preventDefault ?? true,
+  };
+  // Pausing waits for the next frame, and a key pressed before then would stay stuck.
+  input.enabled = false;
+  if (keyboard) keyboard.enabled = false;
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  document.body.classList.add('interrupted');
+
+  return () => {
+    input.enabled = before.input;
+    if (keyboard) {
+      keyboard.enabled = before.keyboard;
+      keyboard.manager.preventDefault = before.captures;
+    }
+    document.body.classList.remove('interrupted');
+  };
 }

@@ -63,7 +63,7 @@ interface Question {
 
 export const QUESTIONS: readonly Question[] = [
   { question: 'What is the most important number at NSUT?', right: '75%', wrong: ['10 CGPA', '42'] },
-  { question: 'When is Maggi officially cooked?', right: '2 AM', wrong: ['In 2 minutes', 'Never'] },
+  { question: 'When is Maggi officially cooked?', right: '2 AM', wrong: ['At noon', 'Before dinner'] },
   { question: 'When does an assignment begin?', right: 'After the deadline', wrong: ['On day one', 'Last semester'] },
   { question: 'What does "Present, sir!" mean?', right: 'I am in the canteen', wrong: ['I am a gift', 'I am listening'] },
   { question: 'How many people share one charger?', right: 'The whole wing', wrong: ['One', 'Two'] },
