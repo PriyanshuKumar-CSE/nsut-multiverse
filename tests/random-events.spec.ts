@@ -17,25 +17,27 @@ async function startSample(page: Page, event: string): Promise<void> {
   });
   await press(page, 'Enter');
   await waitFor(page, 'how-to-play');
+  // From here only the test moves the clock, so a slow computer can't skip frames and stretch the times.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 10_000);
   await press(page, 'Enter');
 }
 
-/** Checks how much game time passed between two changes of Random Event. Phaser counts less time when the page is slow, so it may run long. */
+/** Checks how much game time passed between two changes of Random Event, give or take a few frames. */
 async function expectTimeBetween(page: Page, from: string, to: string, ms: number): Promise<void> {
   const times = await page.evaluate(() => (window as unknown as { eventTimes: [string, number][] }).eventTimes);
   const start = times.findIndex(([event]) => event === from);
   const end = times.find(([event], index) => index > start && event === to);
   const passed = (end?.[1] ?? 0) - (times[start]?.[1] ?? 0);
-  expect(passed).toBeGreaterThan(ms - 250);
-  expect(passed).toBeLessThan(ms + 1500);
+  expect(Math.abs(passed - ms)).toBeLessThan(250);
 }
 
 /** Gives the page a little game time until this is the Random Event on screen. */
 async function waitForEvent(page: Page, event: string): Promise<void> {
-  await expect(async () => {
+  for (let waited = 0; waited < 12_000; waited += 100) {
+    if ((await game(page).getAttribute('data-event')) === event) return;
     await page.clock.runFor(100);
-    await expect(game(page)).toHaveAttribute('data-event', event, { timeout: 100 });
-  }).toPass({ timeout: 15_000 });
+  }
+  await expect(game(page)).toHaveAttribute('data-event', event);
 }
 
 /** The question is random, so the answer may be right or wrong, but the Aura must match. */
