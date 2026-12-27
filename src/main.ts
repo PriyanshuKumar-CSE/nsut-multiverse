@@ -6,6 +6,7 @@ import { isDemo } from './core/game-storage';
 import { GraduationScene } from './core/graduation-scene';
 import { HowToPlayScene } from './core/how-to-play-scene';
 import { HubScene } from './core/hub-scene';
+import { LeaderboardScene } from './core/leaderboard-scene';
 import { addMissionScenes, missions } from './core/missions';
 import { playerProgress } from './core/player-progress';
 import { RandomEventScene } from './core/random-event-scene';
@@ -33,6 +34,7 @@ const game = new Phaser.Game({
     ChoosePlayerScene,
     HubScene,
     CollectionScene,
+    LeaderboardScene,
     UnderConstructionScene,
     HowToPlayScene,
     RandomEventScene,

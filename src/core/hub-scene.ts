@@ -67,6 +67,7 @@ export class HubScene extends Phaser.Scene {
 
     this.addButton(12, 'Cards and Titles', 'C', 'collection');
     this.addButton(72, 'Change player', 'P', 'choose-player');
+    this.addButton(132, 'Leaderboard', 'L', 'leaderboard');
 
     showing(this, {
       scene: 'hub',
@@ -100,7 +101,7 @@ export class HubScene extends Phaser.Scene {
   }
 
   /** Opens another scene by touch or by key, and tells it where to bring the player back to. */
-  private addButton(y: number, label: string, key: string, scene: 'collection' | 'choose-player'): void {
+  private addButton(y: number, label: string, key: string, scene: 'collection' | 'choose-player' | 'leaderboard'): void {
     const open = () => {
       if (this.leaving) return;
       this.leaving = true;

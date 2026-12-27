@@ -19,6 +19,7 @@
     "phaser": "^3.90.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
     "@playwright/test": "1.66",
     "@types/node": "^22.20.8",
     "typescript": "^7.1.2",

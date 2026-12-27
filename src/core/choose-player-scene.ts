@@ -1,27 +1,23 @@
 import Phaser from 'phaser';
 import { avatarPicture } from './avatar-art';
-import './choose-player.css';
 import { currentPlayer } from './current-player';
 import { AVATARS, BRANCHES, DEFAULT_AVATAR, NICKNAME_LENGTH, isAvatarId, isBranch, nicknameProblem, tidyNickname } from './player';
 import { showing } from './showing';
+import { find, openWebPage } from './web-page';
 
 interface ChoosePlayerData {
   /** Where the player was standing in the Hub, if they came to change something. */
   at?: { x: number; y: number };
 }
 
-/** Choosing a nickname, Avatar and branch. It is a web form because phones only open their keyboard for one. */
+/** Choosing a nickname, Avatar and branch. */
 export class ChoosePlayerScene extends Phaser.Scene {
   constructor() {
     super('choose-player');
   }
 
   create({ at }: ChoosePlayerData): void {
-    const page = document.createElement('div');
-    page.className = 'choose-player';
-    page.innerHTML = this.formHtml(at !== undefined);
-    document.body.append(page);
-
+    const page = openWebPage(this, this.formHtml(at !== undefined));
     const form = find(page, 'form', HTMLFormElement);
     const nickname = find(page, '[name=nickname]', HTMLInputElement);
     const branch = find(page, '[name=branch]', HTMLSelectElement);
@@ -69,14 +65,6 @@ export class ChoosePlayerScene extends Phaser.Scene {
       goToHub();
     });
 
-    // Otherwise the Hub's keys, such as W, A, S and D, could not be typed.
-    this.input.keyboard?.disableGlobalCapture();
-    this.events.once('shutdown', () => {
-      this.input.keyboard?.enableGlobalCapture();
-      page.remove();
-      window.scrollTo(0, 0); // a phone's keyboard can leave the page scrolled
-    });
-
     if (!isTouch) nickname.focus();
     showing(this, { scene: 'choose-player' });
   }
@@ -112,10 +100,4 @@ export class ChoosePlayerScene extends Phaser.Scene {
         </div>
       </form>`;
   }
-}
-
-function find<T extends Element>(page: Element, selector: string, type: new () => T): T {
-  const found = page.querySelector(selector);
-  if (!(found instanceof type)) throw new Error(`The player form has no ${selector}`);
-  return found;
 }
