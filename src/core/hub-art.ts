@@ -1,12 +1,9 @@
 import type Phaser from 'phaser';
 import { NEEDED, type Attendance } from './attendance';
 import { FINAL_PORTAL, HUB, PATHS, PORTALS, TREES, type HubPortal } from './hub-map';
+import { makePicture } from './picture';
 
 // Plain shapes until the shared art pack is chosen.
-
-export const PLAYER_TEXTURE = 'hub-player';
-/** The player's position is their feet, 34 pixels down this 32 x 44 picture. */
-export const PLAYER_ORIGIN = { x: 0.5, y: 34 / 44 } as const;
 
 export function drawCampus(scene: Phaser.Scene): void {
   makePicture(scene, 'hub-campus', HUB.width, HUB.height, paintCampus);
@@ -20,21 +17,6 @@ export function drawCampus(scene: Phaser.Scene): void {
   for (const { x, y } of TREES) {
     scene.add.image(x, y + 8, 'hub-tree').setOrigin(0.5, 1).setDepth(y + 8);
   }
-}
-
-/** Draws shapes once into a picture, which is much faster than redrawing them every frame. */
-function makePicture(
-  scene: Phaser.Scene,
-  name: string,
-  width: number,
-  height: number,
-  paint: (art: Phaser.GameObjects.Graphics) => void,
-): void {
-  if (scene.textures.exists(name)) return;
-  const art = scene.make.graphics({}, false);
-  paint(art);
-  art.generateTexture(name, width, height);
-  art.destroy();
 }
 
 function paintCampus(art: Phaser.GameObjects.Graphics): void {
@@ -97,8 +79,15 @@ function finalPortalStatus({ isEnough, playable, winsLeft }: Attendance): string
   return winsLeft === 1 ? 'Opens after 1 more win' : `Opens after ${winsLeft} more wins`;
 }
 
-function addMapText(scene: Phaser.Scene, x: number, y: number, text: string, size: number): void {
-  scene.add
+/** Text that is easy to read over the map. */
+export function addMapText(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  text: string,
+  size: number,
+): Phaser.GameObjects.Text {
+  return scene.add
     .text(x, y, text, {
       fontFamily: 'monospace',
       fontSize: `${size}px`,
@@ -124,15 +113,4 @@ function drawPortal(
     swirl.lineStyle(4, 0xffffff).beginPath().arc(0, 0, 9, start + 1, start + 2.2).strokePath();
   }
   scene.tweens.add({ targets: swirl, angle: 360, duration: 3000, repeat: -1 });
-}
-
-export function makePlayerPicture(scene: Phaser.Scene): void {
-  makePicture(scene, PLAYER_TEXTURE, 32, 44, (art) => {
-    art.fillStyle(0x000000, 0.3).fillEllipse(16, 41, 24, 6);
-    art.fillStyle(0x26324f).fillRect(9, 32, 6, 10).fillRect(17, 32, 6, 10);
-    art.fillStyle(0xff5a7a).fillRect(6, 18, 20, 16);
-    art.fillStyle(0x3b1f7a).fillRect(3, 19, 5, 13);
-    art.fillStyle(0xf2b98a).fillRect(8, 4, 16, 15);
-    art.fillStyle(0x2b1a10).fillRect(7, 1, 18, 6).fillRect(12, 11, 3, 3).fillRect(19, 11, 3, 3);
-  });
 }
