@@ -86,6 +86,10 @@ _Avoid_: Progress, completion
 The **Portal** that opens at 75% **Attendance** and leads to the graduation ending.
 _Avoid_: Final boss, tenth Dimension
 
+**Leaderboard**:
+Everyone's best **Aura**, by nickname and optional branch. Without the internet, it shows only the players on this device.
+_Avoid_: High scores, ranking
+
 **Demo Mode**:
 A hidden way of running the game for judges, with shortened **Missions** and **Random Events** on cue.
 _Avoid_: Tutorial, trial

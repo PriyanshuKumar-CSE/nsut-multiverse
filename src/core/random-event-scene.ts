@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { saveScore } from './leaderboard';
 import { addMenu } from './menu';
 import { playerProgress } from './player-progress';
 import { formatAuraChange } from './progress';
@@ -101,6 +102,7 @@ export class RandomEventScene extends Phaser.Scene {
     this.isOver = true;
     const change = eventAura(this.event, won);
     const aura = playerProgress.addAura(change);
+    if (won) saveScore();
 
     this.addCover(1);
     const colour = won ? '#7df9c9' : '#ff7a8a';
