@@ -12,10 +12,23 @@ export interface Box extends Point {
   readonly height: number;
 }
 
+interface Edges {
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
+}
+export function edges({ x, y, width, height }: Box): Edges {
+  return { left: x - width / 2, right: x + width / 2, top: y - height / 2, bottom: y + height / 2 };
+}
+
 export const HUB = { width: 1280, height: 760 } as const;
 export const START: Point = { x: 640, y: 440 };
+/** What the camera can see: the map, and some of the space it floats in. */
+export const VIEW = { x: -70, y: -150, width: HUB.width + 140, height: HUB.height + 270 } as const;
 /** The part of the player that bumps into walls. */
 export const PLAYER_FEET = { width: 24, height: 20 } as const;
+const PLAYER_CHEST = 12; // above the feet
 
 const BUILDING = { width: 190, height: 100 } as const;
 const PORTAL_BELOW_BUILDING = 82;
@@ -25,17 +38,20 @@ const EXIT_BELOW_PORTAL = 60;
 /** In the middle of campus, just above where the player starts. */
 export const FINAL_PORTAL = { x: START.x, y: 345, reach: 48 } as const;
 
-const BUILDING_AT: Readonly<Record<string, Point>> = {
-  hostel: { x: 160, y: 110 },
-  blocks: { x: 480, y: 110 },
-  'end-sems': { x: 800, y: 110 },
-  ground: { x: 1120, y: 110 },
-  apj: { x: 160, y: 350 },
-  tnp: { x: 1120, y: 350 },
-  society: { x: 170, y: 580 },
-  canteen: { x: 640, y: 580 },
-  dod: { x: 1110, y: 580 },
+/** `tall` is how high the building stands. It changes the picture, not the walls. */
+const BUILDING_AT: Readonly<Record<string, Point & { readonly tall: number }>> = {
+  hostel: { x: 160, y: 110, tall: 104 },
+  blocks: { x: 480, y: 110, tall: 122 },
+  'end-sems': { x: 800, y: 110, tall: 92 },
+  ground: { x: 1120, y: 110, tall: 82 },
+  apj: { x: 160, y: 350, tall: 84 },
+  tnp: { x: 1120, y: 350, tall: 96 },
+  society: { x: 170, y: 580, tall: 82 },
+  canteen: { x: 640, y: 580, tall: 80 },
+  dod: { x: 1110, y: 580, tall: 86 },
 };
+/** Buildings lean left by this much of their height, which shows their right side. */
+export const LEAN = 0.2;
 
 export const PATHS: readonly Box[] = [
   { x: 640, y: 205, width: 1160, height: 52 },
@@ -60,12 +76,15 @@ const TRUNK = { width: 22, height: 16 } as const;
 
 export interface HubPortal extends Dimension, Point {
   readonly building: Box;
+  /** How high the building stands, in pixels. */
+  readonly tall: number;
 }
 
 export const PORTALS: readonly HubPortal[] = DIMENSIONS.map((dimension) => {
   const at = BUILDING_AT[dimension.id];
   if (!at) throw new Error(`The Hub has no building for "${dimension.id}"`);
-  return { ...dimension, x: at.x, y: at.y + PORTAL_BELOW_BUILDING, building: { ...at, ...BUILDING } };
+  const { x, y, tall } = at;
+  return { ...dimension, x, y: y + PORTAL_BELOW_BUILDING, building: { x, y, ...BUILDING }, tall };
 });
 
 /** Everything the player bumps into. */
@@ -83,6 +102,22 @@ export function portalAt({ x, y }: Point): HubPortal | undefined {
 
 export function isAtFinalPortal({ x, y }: Point): boolean {
   return Math.hypot(FINAL_PORTAL.x - x, FINAL_PORTAL.y - y) < FINAL_PORTAL.reach;
+}
+
+/** Whether this Portal's building stands between the player and the camera. */
+export function isHiding({ building, tall }: HubPortal, player: Point): boolean {
+  const { left, right, top, bottom } = edges(building);
+  return isBehind({ left: left - tall * LEAN, right, top: top - tall, bottom }, player);
+}
+
+/** The same, for the arch of the Final Portal. */
+export function isFinalPortalHiding(player: Point): boolean {
+  const { x, y } = FINAL_PORTAL;
+  return isBehind({ left: x - 50, right: x + 70, top: y - 102, bottom: y + 2 }, player);
+}
+
+function isBehind({ left, right, top, bottom }: Edges, { x, y }: Point): boolean {
+  return x > left && x < right && y - PLAYER_CHEST > top && y < bottom;
 }
 
 /** Where the player appears after leaving a Dimension. */
