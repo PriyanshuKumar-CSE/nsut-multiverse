@@ -4,9 +4,12 @@ import {
   FINAL_PORTAL,
   HUB,
   PLAYER_FEET,
+  PORTALS,
   START,
+  VIEW,
   besidePortal,
   isAtFinalPortal,
+  isHiding,
   portalAt,
   walls,
 } from './hub-map';
@@ -87,6 +90,29 @@ describe('the Final Portal', () => {
 
   it('is not where the player starts', () => {
     expect(isAtFinalPortal(START)).toBe(false);
+  });
+});
+
+describe('tall buildings', () => {
+  const hiding = (spot: Point) => PORTALS.filter((portal) => isHiding(portal, spot)).map(({ id }) => id);
+
+  it('hide a player who walks behind them', () => {
+    expect(hiding({ x: 640, y: 500 })).toEqual(['canteen']);
+  });
+
+  it('do not hide a player in front of them or at the start', () => {
+    expect(hiding({ x: 640, y: 662 })).toEqual([]);
+    expect(hiding(START)).toEqual([]);
+  });
+
+  it('do not hide a player who is beside them', () => {
+    expect(hiding({ x: 760, y: 560 })).toEqual([]);
+  });
+
+  it('fit inside what the camera can see', () => {
+    for (const { building, tall } of PORTALS) {
+      expect(building.y - building.height / 2 - tall).toBeGreaterThanOrEqual(VIEW.y);
+    }
   });
 });
 

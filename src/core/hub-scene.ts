@@ -4,8 +4,8 @@ import { playableMission } from './dimensions';
 import { AVATAR_ORIGIN, avatarPicture } from './avatar-art';
 import { currentPlayer } from './current-player';
 import { isDemo } from './game-storage';
-import { addMapText, drawCampus, drawFinalPortal } from './hub-art';
-import { HUB, PLAYER_FEET, besidePortal, isAtFinalPortal, portalAt, walls } from './hub-map';
+import { addMapText, drawCampus, drawFinalPortal, type Campus } from './hub-art';
+import { HUB, PLAYER_FEET, VIEW, besidePortal, isAtFinalPortal, portalAt, walls } from './hub-map';
 import { missions } from './missions';
 import { DEFAULT_AVATAR } from './player';
 import { playerProgress } from './player-progress';
@@ -20,6 +20,7 @@ const WALKING_SPEED = 210;
 export class HubScene extends Phaser.Scene {
   private player!: Phaser.Physics.Arcade.Sprite;
   private attendance!: Attendance;
+  private campus!: Campus;
   private direction!: () => Phaser.Math.Vector2;
   /** True once another scene has been chosen, so two can't start together. */
   private leaving = false;
@@ -33,7 +34,7 @@ export class HubScene extends Phaser.Scene {
     this.leaving = false;
     const { aura, won } = playerProgress.read();
     this.attendance = attendanceOf(missions, won);
-    drawCampus(this);
+    this.campus = drawCampus(this);
     drawFinalPortal(this, this.attendance);
 
     const { nickname = '', avatar = DEFAULT_AVATAR } = currentPlayer.read() ?? {};
@@ -53,7 +54,7 @@ export class HubScene extends Phaser.Scene {
     this.physics.add.collider(this.player, solid);
     this.physics.world.setBounds(0, 0, HUB.width, HUB.height);
 
-    this.cameras.main.setBounds(0, 0, HUB.width, HUB.height).startFollow(this.player, true, 0.15, 0.15);
+    this.cameras.main.setBounds(VIEW.x, VIEW.y, VIEW.width, VIEW.height).startFollow(this.player, true, 0.15, 0.15);
     this.cameras.main.centerOn(start.x, start.y);
 
     this.direction = addMovement(this);
@@ -90,9 +91,9 @@ export class HubScene extends Phaser.Scene {
     const label = addMapText(this, 0, 0, nickname, 16).setDepth(HUB.height + 1);
     // After the player has moved, so the nickname doesn't trail behind.
     const follow = () => {
-      const { width, height } = label;
-      const x = Phaser.Math.Clamp(this.player.x, width / 2, HUB.width - width / 2);
-      label.setPosition(x, Math.min(this.player.y + 20, HUB.height - height / 2));
+      const { width } = label;
+      const x = Phaser.Math.Clamp(this.player.x, VIEW.x + width / 2, VIEW.x + VIEW.width - width / 2);
+      label.setPosition(x, this.player.y + 20);
     };
     follow();
     this.events.on('postupdate', follow);
@@ -133,6 +134,7 @@ export class HubScene extends Phaser.Scene {
 
   override update(time: number): void {
     if (this.leaving) return;
+    this.campus.revealPlayer(this.player);
 
     const direction = this.direction();
     this.player.setVelocity(direction.x * WALKING_SPEED, direction.y * WALKING_SPEED);
