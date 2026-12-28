@@ -5,24 +5,22 @@ export class Bubble {
 
   constructor(
     scene: Phaser.Scene,
-    { x, y, width, height, size, fill, colour }: {
+    { x, y, width, height, fill, textSize, textColour }: {
       x: number;
       y: number;
       width: number;
       height: number;
-      /** Of the letters. */
-      size: number;
       fill: number;
-      /** Of the letters. */
-      colour: string;
+      textSize: number;
+      textColour: string;
     },
   ) {
     this.box = scene.add.rectangle(x, y, width, height, fill).setStrokeStyle(3, 0x1d1238);
     this.text = scene.add
       .text(x, y, '', {
         fontFamily: 'monospace',
-        fontSize: `${size}px`,
-        color: colour,
+        fontSize: `${textSize}px`,
+        color: textColour,
         align: 'center',
         wordWrap: { width: width - 20 },
       })

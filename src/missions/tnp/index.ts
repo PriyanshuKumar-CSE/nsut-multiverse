@@ -6,7 +6,7 @@ const tnp: MissionInfo = {
   name: 'Survive the HR Interview',
   status: 'playable',
   howToPlay:
-    'Get the job before you run out of Confidence. Pick answers with 1, 2, 3 or a tap. In the group discussion, press Space or tap to speak.',
+    'Answer with 1, 2, 3 or a tap before you run out of Confidence. In the group discussion, press Space or tap to speak.',
   demoStage: 3,
   card: {
     name: 'The HR',

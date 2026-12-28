@@ -95,7 +95,7 @@ describe('the resume round', () => {
   });
 });
 
-const untilTalking = (interview: Interview) => waitUntil(interview, ({ phase }) => phase === 'talking');
+const untilTalking = (interview: Interview) => waitUntil(interview, ({ phase, phaseMs }) => phase === 'talking' && phaseMs > 1000);
 const untilSilent = (interview: Interview) => waitUntil(untilTalking(interview), isSilent);
 /** Waits out the current silence too, so that the next one is a new one. */
 const pastSilence = (interview: Interview) => tick(waitUntil(interview, (now) => !isSilent(now)), 300);
@@ -125,6 +125,26 @@ describe('the group discussion', () => {
     // A silence lasts 1200 ms.
     expect(speak(tick(silence, 1440)).points).toBe(1);
     expect(speak(tick(silence, 1470)).confidence).toBe(2);
+  });
+
+  it('ignores a tap left over from the instructions', () => {
+    const justStarted = waitUntil(start(2), ({ phase }) => phase === 'talking');
+    expect(speak(justStarted)).toBe(justStarted);
+  });
+
+  it('lets the player speak in a silence that starts just after they interrupted', () => {
+    const talking = untilTalking(start(2));
+    const justBefore = tick(talking, talking.plan.silences[0]! - talking.phaseMs - 100);
+    const interrupted = speak(justBefore);
+    expect(interrupted.confidence).toBe(2);
+    expect(speak(tick(interrupted, 300)).points).toBe(1);
+  });
+
+  it('counts the last point at the very last moment', () => {
+    const last = { ...untilTalking(start(2)), points: 3 };
+    // The last silence, its 1200 ms, and the 250 ms after it.
+    const lastMoment = tick(last, last.plan.silences.at(-1)! + 1450 - last.phaseMs);
+    expect(waitUntil(speak(lastMoment), ({ stage }) => stage === 3).stage).toBe(3);
   });
 
   it('does not punish mashing twice for one mistake', () => {
@@ -201,23 +221,29 @@ describe('the HR round', () => {
     expect(seen.size).toBe(3);
   });
 
-  it('swings to another mood 3 seconds into the last two questions only', () => {
+  it('changes to another mood 3 seconds into the last two questions only', () => {
     let interview = start(3);
-    const swings: boolean[] = [];
+    const changes: boolean[] = [];
     for (let question = 0; question < 4; question++) {
       const asked = untilAsked(interview);
-      swings.push(moodNow(tick(asked, 2900)) !== moodNow(tick(asked, 3100)));
+      changes.push(moodNow(tick(asked, 2900)) !== moodNow(tick(asked, 3100)));
       interview = reactionTo(answerHr(interview, 1000, moodNow));
     }
-    expect(swings).toEqual([false, false, true, true]);
+    expect(changes).toEqual([false, false, true, true]);
   });
 
-  it('forgives an answer for the old mood until 600 ms after a swing', () => {
+  it('forgives an answer for the old mood until 600 ms after a change', () => {
     let interview = start(3);
     for (let question = 0; question < 2; question++) interview = reactionTo(answerHr(interview, 1000, moodNow));
     const oldMood = moodNow(untilAsked(interview));
     expect(answerHr(interview, 3500, () => oldMood).reply?.isGood).toBe(true);
     expect(answerHr(interview, 3700, () => oldMood).reply?.isGood).toBe(false);
+  });
+
+  it('is won by the last answer at the very last moment', () => {
+    const last = untilAsked({ ...start(3), questionIndex: 3, confidence: 1 });
+    const end = answerHr(last, 8000 - last.phaseMs, moodNow);
+    expect(waitUntil(end, () => false).status).toBe('won');
   });
 
   it('gives 8 seconds to answer', () => {
@@ -228,10 +254,10 @@ describe('the HR round', () => {
   });
 });
 
-/** Plays a whole Interview, taking `thinkMs` over each question and making `mistakes` in round 1. */
-function playWell(interview: Interview, thinkMs = 5000, mistakes = 0): { end: Interview; seconds: number } {
+/** Plays a whole Interview, answering `thinkMs` after each question and making `mistakes` in round 1. Can stop when a stage starts. */
+function playWell(interview: Interview, thinkMs = 4000, mistakes = 0, stopAt?: number): { end: Interview; seconds: number } {
   let ms = 0;
-  while (interview.status === 'playing' && ms < 300_000) {
+  while (interview.status === 'playing' && interview.stage !== stopAt && ms < 300_000) {
     interview = tick(interview, 10);
     ms += 10;
     if (interview.phase === 'talking' && isSilent(interview)) interview = speak(interview);
@@ -257,17 +283,31 @@ describe('the whole Interview', () => {
   });
 
   it('lasts 100 to 150 seconds when won', () => {
-    for (let seed = 1; seed <= 20; seed++) {
-      const { end, seconds } = playWell(start(1, false, seed));
-      expect(end.status).toBe('won');
-      expect(seconds).toBeGreaterThanOrEqual(100);
-      expect(seconds).toBeLessThanOrEqual(150);
+    // From a very quick reader to someone who always waits until the last second.
+    for (const thinkMs of [4000, 5000, 7000]) {
+      for (let seed = 1; seed <= 20; seed++) {
+        const { end, seconds } = playWell(start(1, false, seed), thinkMs);
+        expect(end.status).toBe('won');
+        expect(seconds).toBeGreaterThanOrEqual(100);
+        expect(seconds).toBeLessThanOrEqual(150);
+      }
     }
   });
 
   it('scores 400 for winning, plus 200 for each Confidence left', () => {
-    expect(score(playWell(start(), 5000, 1).end)).toBe(800);
-    expect(score(playWell(start(), 5000, 2).end)).toBe(600);
+    expect(score(playWell(start(), 4000, 1).end)).toBe(800);
+    expect(score(playWell(start(), 4000, 2).end)).toBe(600);
+  });
+
+  it('gives 100 for each stage passed when lost, and always stays between 0 and 1000', () => {
+    const lostToHr = waitUntil(playWell(start(), 4000, 0, 3).end, () => false);
+    expect(lostToHr.status).toBe('lost');
+    expect(score(lostToHr)).toBe(200);
+    for (const mistakes of [0, 1, 2, 3, 4]) {
+      const points = score(playWell(start(), 4000, mistakes).end);
+      expect(points).toBeGreaterThanOrEqual(0);
+      expect(points).toBeLessThanOrEqual(1000);
+    }
   });
 
   it('is lost by doing nothing, and never gets stuck', () => {
@@ -315,6 +355,10 @@ describe('the questions', () => {
     expect(answers.map(({ pleases }) => pleases).sort()).toEqual([...MOODS].sort());
   });
 
+  it('has a line for every point the player must make', () => {
+    expect(POINTS).toHaveLength(4);
+  });
+
   it('fits everything on screen', () => {
     const answers = [
       ...RESUME_QUESTIONS.flatMap((question) => question.answers.map(({ text }) => text)),
@@ -326,6 +370,7 @@ describe('the questions', () => {
       ...HR_QUESTIONS.flatMap((question) => question.answers.flatMap(({ happy, unhappy }) => [happy, unhappy])),
       ...NO_ANSWER,
     ];
+    // The most letters each box has room for.
     const tooLong = (lines: readonly string[], most: number) => lines.filter((line) => line.length > most);
     expect(tooLong(answers, 55)).toEqual([]);
     expect(tooLong(spoken, 70)).toEqual([]);

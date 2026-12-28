@@ -8,7 +8,9 @@ import {
   FULL_CONFIDENCE,
   POINTS_NEEDED,
   answer,
-  hasSwung,
+  currentQuestion,
+  hasMoodChanged,
+  isAwake,
   isSilent,
   isStaring,
   moodNow,
@@ -23,9 +25,9 @@ import {
 import { MOOD_WANTS, POINTS, SPEAKERS, TOPICS } from './questions';
 
 const ROUNDS: Record<Stage, { name: string; hint: string }> = {
-  1: { name: 'RESUME ROUND', hint: 'Stretch the truth. Do not admit it, and do not tell a huge lie.' },
-  2: { name: 'GROUP DISCUSSION', hint: 'Speak ONLY when everyone goes quiet. Make 4 points.' },
-  3: { name: 'HR ROUND', hint: "Read the HR's mood, then pick the answer that suits it. Careful: moods swing!" },
+  1: { name: 'RESUME ROUND', hint: 'Stretch the truth. Boast a little, but no confessions and no huge lies.' },
+  2: { name: 'GROUP DISCUSSION', hint: `Speak ONLY when everyone goes quiet. Make ${POINTS_NEEDED} points.` },
+  3: { name: 'HR ROUND', hint: "Read the HR's mood, then pick the answer that suits it. Careful: moods change!" },
 };
 
 const PURPLE = 0x3b1f7a;
@@ -45,6 +47,8 @@ const SPEAKER_X = [100, 280, 460, 640] as const;
 const PLAYER_X = 850;
 /** How often the people in the discussion shout something new. */
 const SHOUT_MS = 1100;
+/** How long the player's own words stay up, from the start of the silence. */
+const PLAYER_TALKS_MS = 2500;
 
 export class TnpScene extends MissionScene {
   private interview!: Interview;
@@ -70,7 +74,8 @@ export class TnpScene extends MissionScene {
   private speakerBubbles!: Bubble[];
   private playerBubble!: Bubble;
   private topicText!: Phaser.GameObjects.Text;
-  private speakButton!: Bubble;
+  /** Only a sign: tapping anywhere speaks. */
+  private speakSign!: Bubble;
 
   // Set everything up here, not above: create() runs again on every retry.
   create(): void {
@@ -115,7 +120,7 @@ export class TnpScene extends MissionScene {
 
     if (next.stage !== before.stage) this.stageStarted(next.stage);
     if (next.confidence < before.confidence) this.cameras.main.shake(180, 0.006);
-    if (next.reply !== before.reply || hasSwung(next) !== hasSwung(before)) this.bounce(this.hr, ART_SCALE);
+    if (next.reply !== before.reply || hasMoodChanged(next) !== hasMoodChanged(before)) this.bounce(this.hr, ART_SCALE);
     if (next.points > before.points) this.bounce(this.playerBubble.text, 1);
     this.draw();
   }
@@ -167,20 +172,18 @@ export class TnpScene extends MissionScene {
   }
 
   private hintText(): string {
-    const { stage, phase, reply, points } = this.interview;
+    const { stage, phase, reply } = this.interview;
+    if (phase === 'talking') return 'Press Space or tap when nobody is talking.';
     if (phase === 'asking') return `${stage === 1 ? 'Stretch the truth.' : 'Suit the mood.'} Press 1, 2 or 3, or tap.`;
-    if (phase === 'talking') return `Points: ${points} of ${POINTS_NEEDED}`;
-    if (phase === 'intro' || !reply) return '';
-    if (stage === 2) return reply.isGood ? `You said: "${POINTS[POINTS_NEEDED - 1]}"` : `Points: ${points} of ${POINTS_NEEDED}`;
-    return reply.isGood ? 'Good answer!' : '-1 Confidence';
+    if (phase === 'reacting' && stage !== 2) return reply?.isGood ? 'Good answer!' : '-1 Confidence';
+    return '';
   }
 
   private drawHr(isHere: boolean): void {
-    const { stage, phase, questionIndex, plan, reply } = this.interview;
+    const { phase, reply } = this.interview;
     this.hr.setVisible(isHere).setTexture(`tnp-hr-${this.hrFace()}`);
 
-    const questions = stage === 1 ? plan.resume : plan.hr;
-    const question = phase === 'asking' ? questions[questionIndex]?.question : undefined;
+    const question = phase === 'asking' ? currentQuestion(this.interview)?.question : undefined;
     this.hrBubble.say(phase === 'reacting' ? reply?.line : question);
     this.hrPlate.say(isHere ? this.plateText() : undefined);
   }
@@ -195,13 +198,14 @@ export class TnpScene extends MissionScene {
     const { stage, phase } = this.interview;
     if (stage !== 3 || phase !== 'asking') return 'THE HR';
     const mood = moodNow(this.interview);
-    return `${hasSwung(this.interview) ? 'MOOD SWING! ' : ''}${mood.toUpperCase()}: wants ${MOOD_WANTS[mood]}`;
+    return `${hasMoodChanged(this.interview) ? 'MOOD CHANGE! ' : ''}${mood.toUpperCase()}: wants ${MOOD_WANTS[mood]}`;
   }
 
   private drawAnswers(): void {
-    const { stage, phase, questionIndex, plan, reply } = this.interview;
-    const isShown = stage !== 2 && phase !== 'intro';
-    const options = (stage === 1 ? plan.resume : plan.hr)[questionIndex]?.answers ?? [];
+    const { stage, phase, reply } = this.interview;
+    // They appear a moment after the question.
+    const isShown = stage !== 2 && (phase === 'reacting' || (phase === 'asking' && isAwake(this.interview)));
+    const options = currentQuestion(this.interview)?.answers ?? [];
 
     this.answers.forEach((bubble, index) => {
       bubble.say(isShown ? `${index + 1}. ${options[index]?.text}` : undefined);
@@ -212,31 +216,43 @@ export class TnpScene extends MissionScene {
   }
 
   private drawDiscussion(isShown: boolean): void {
-    const { phase, phaseMs, points, usedSilence } = this.interview;
-    const isTalking = phase === 'talking';
-    const silent = isSilent(this.interview);
-    const staring = isStaring(this.interview);
-    const shoutNumber = Math.floor(phaseMs / SHOUT_MS);
-
-    SPEAKERS.forEach(({ name, shouts }, index) => {
-      this.speakerPlates[index]?.say(isShown ? name : undefined);
-      // One person at a time stops to breathe. That isn't a silence yet.
-      const isBreathing = (shoutNumber + index) % SPEAKERS.length === 0;
-      const shout = staring ? 'EXCUSE ME?!' : isBreathing ? undefined : shouts[(shoutNumber + index) % shouts.length];
-      const words = isTalking && !silent ? shout : undefined;
-      this.speakerBubbles[index]?.say(words);
-      const bob = words ? Math.abs(Math.sin(phaseMs / 110 + index)) * 7 : 0;
-      this.speakers[index]?.setVisible(isShown).setY(PEOPLE_Y - bob);
+    this.speakers.forEach((speaker, index) => {
+      const shout = this.shoutOf(index);
+      const bob = shout ? Math.abs(Math.sin(this.interview.phaseMs / 110 + index)) * 7 : 0;
+      speaker.setVisible(isShown).setY(PEOPLE_Y - bob);
+      this.speakerPlates[index]?.say(isShown ? SPEAKERS[index]?.name : undefined);
+      this.speakerBubbles[index]?.say(shout);
     });
+    this.playerBubble.say(this.playerWords());
 
-    const justSpoke = usedSilence !== undefined && phaseMs < usedSilence + 2500;
-    const words = staring ? 'Um. Sorry.' : justSpoke ? POINTS[points - 1] : undefined;
-    this.playerBubble.say(isTalking ? words : undefined);
-
-    this.topicText.setVisible(isTalking).setText(`Topic: ${this.topic}`);
-    this.speakButton
+    const isTalking = this.interview.phase === 'talking';
+    const silent = isSilent(this.interview);
+    this.topicText
+      .setVisible(isTalking)
+      .setText(`Topic: ${this.topic}\nPoints: ${this.interview.points} of ${POINTS_NEEDED}`);
+    this.speakSign
       .say(isTalking ? (silent ? 'SILENCE! SPEAK NOW!' : 'Wait for silence...') : undefined)
       .paint(silent ? GREEN : PURPLE);
+  }
+
+  /** What one of the others is shouting, if anything. */
+  private shoutOf(index: number): string | undefined {
+    const { phase, phaseMs } = this.interview;
+    if (phase !== 'talking' || isSilent(this.interview)) return undefined;
+    if (isStaring(this.interview)) return 'EXCUSE ME?!';
+    const turn = Math.floor(phaseMs / SHOUT_MS) + index;
+    // One person at a time stops to breathe. That isn't a silence yet.
+    if (turn % SPEAKERS.length === 0) return undefined;
+    const shouts = SPEAKERS[index]?.shouts ?? [];
+    return shouts[turn % shouts.length];
+  }
+
+  private playerWords(): string | undefined {
+    const { phase, phaseMs, stage, points, usedSilence } = this.interview;
+    if (isStaring(this.interview)) return 'Um. Sorry.';
+    const justSpoke = phase === 'talking' && usedSilence !== undefined && phaseMs < usedSilence + PLAYER_TALKS_MS;
+    const madeLastPoint = stage === 2 && phase === 'reacting' && points === POINTS_NEEDED;
+    return justSpoke || madeLastPoint ? POINTS[points - 1] : undefined;
   }
 
   // ---- Setting up: these run once, in create(). Later things are drawn on top. ----
@@ -256,24 +272,24 @@ export class TnpScene extends MissionScene {
   }
 
   private addQuestions(): void {
-    const speech = { fill: WHITE, colour: '#1d1238' };
-    this.hrBubble = new Bubble(this, { x: 515, y: 145, width: 460, height: 130, size: 24, ...speech });
-    this.hrPlate = new Bubble(this, { x: 240, y: PLATE_Y, width: 460, height: 32, size: 18, fill: YELLOW, colour: '#1d1238' });
+    const speech = { fill: WHITE, textColour: '#1d1238' };
+    this.hrBubble = new Bubble(this, { x: 510, y: 145, width: 450, height: 130, textSize: 24, ...speech });
+    this.hrPlate = new Bubble(this, { x: 240, y: PLATE_Y, width: 460, height: 32, textSize: 18, fill: YELLOW, textColour: '#1d1238' });
     this.answers = [350, 404, 458].map(
-      (y) => new Bubble(this, { x: SCREEN.width / 2, y, width: 900, height: 48, size: 22, fill: PURPLE, colour: '#ffffff' }),
+      (y) => new Bubble(this, { x: SCREEN.width / 2, y, width: 900, height: 48, textSize: 22, fill: PURPLE, textColour: '#ffffff' }),
     );
   }
 
   private addDiscussion(): void {
-    const speech = { y: 78, height: 44, fill: WHITE, colour: '#1d1238' };
+    const speech = { y: 78, height: 44, fill: WHITE, textColour: '#1d1238' };
     this.speakerPlates = SPEAKER_X.map(
-      (x) => new Bubble(this, { x, y: PLATE_Y, width: 160, height: 28, size: 16, fill: YELLOW, colour: '#1d1238' }),
+      (x) => new Bubble(this, { x, y: PLATE_Y, width: 160, height: 28, textSize: 16, fill: YELLOW, textColour: '#1d1238' }),
     );
-    this.speakerBubbles = SPEAKER_X.map((x) => new Bubble(this, { x, width: 172, size: 17, ...speech }));
-    this.playerBubble = new Bubble(this, { x: PLAYER_X - 5, width: 210, size: 16, ...speech, fill: MINT });
-    this.topicText = addCentredText(this, 345, '', 24, '#ffd84d');
-    this.speakButton = new Bubble(this, {
-      x: SCREEN.width / 2, y: 425, width: 620, height: 90, size: 32, fill: PURPLE, colour: '#ffffff',
+    this.speakerBubbles = SPEAKER_X.map((x) => new Bubble(this, { x, width: 172, textSize: 17, ...speech }));
+    this.playerBubble = new Bubble(this, { x: PLAYER_X - 5, width: 210, textSize: 16, ...speech, fill: MINT });
+    this.topicText = addCentredText(this, 348, '', 22, '#ffd84d');
+    this.speakSign = new Bubble(this, {
+      x: SCREEN.width / 2, y: 435, width: 620, height: 90, textSize: 32, fill: PURPLE, textColour: '#ffffff',
     });
   }
 
@@ -288,7 +304,7 @@ export class TnpScene extends MissionScene {
     this.timer = this.add.rectangle(30, 314, 900, 8, YELLOW).setOrigin(0, 0.5);
     this.hint = addCentredText(this, 511, '', 20);
     this.banner = new Bubble(this, {
-      x: SCREEN.width / 2, y: 420, width: 860, height: 170, size: 26, fill: PURPLE, colour: '#ffffff',
+      x: SCREEN.width / 2, y: 420, width: 860, height: 170, textSize: 26, fill: PURPLE, textColour: '#ffffff',
     });
   }
 }

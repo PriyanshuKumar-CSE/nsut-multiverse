@@ -12,35 +12,35 @@ import {
 } from './questions';
 
 export const FULL_CONFIDENCE = 3;
-export const QUESTIONS_PER_ROUND = 4;
+const QUESTIONS_PER_ROUND = 4;
 export const POINTS_NEEDED = 4;
 
-const INTRO_MS = 4000;
-const REACTION_MS = 3000;
+const INTRO_MS = 4500;
+const REACTION_MS = 3500;
 /** How long the player has to answer in each question round. */
 const ANSWER_MS = { 1: 7000, 3: 8000 } as const;
-/** Answers this early are ignored, because nobody can read that fast. */
-const TOO_EARLY_MS = 400;
+/** Controls wake up this long after a phase begins, so a tap meant for the last one does nothing. */
+const WAKE_MS = 1000;
 
 const DISCUSSION_MS = 40_000;
 const SILENCE_MS = 1200;
 /** Time between silences, chosen at random. */
-const TALKING_MS = { least: 4400, most: 6000 } as const;
+const TALKING_MS = { least: 5200, most: 6600 } as const;
 /** A silence still counts this long after it ends, because fingers are slow. */
 const LATE_MS = 250;
-/** After an interruption everyone stares, and pressing does nothing. */
-export const STARE_MS = 1000;
+/** After an interruption everyone stares, and pressing does nothing until this ends or a silence starts. */
+const STARE_MS = 1000;
 
-/** When the HR's mood swings, in the questions that have a swing. */
-const SWING_MS = 3000;
-/** An answer for the old mood still works this long after a swing. */
-const SWING_FORGIVEN_MS = 600;
+/** When the HR's mood changes, in the questions where it does. */
+const MOOD_CHANGE_MS = 3000;
+/** An answer for the old mood still works this long after a change. */
+const OLD_MOOD_MS = 600;
 
 /** Everything decided by chance, chosen before the Interview starts. */
 export interface Plan {
   readonly resume: readonly ResumeQuestion[];
   readonly hr: readonly HrQuestion[];
-  /** The HR's mood in each question, and the one it swings to, if any. */
+  /** The HR's mood in each question, and the one it changes to, if any. */
   readonly moods: readonly { readonly first: Mood; readonly then?: Mood }[];
   readonly noAnswer: readonly string[];
   /** When each silence starts in the discussion, in milliseconds. */
@@ -131,10 +131,20 @@ function timeUp(interview: Interview): Interview {
   return moveOn(interview);
 }
 
+/** False just after a phase begins. The answers aren't shown until this is true. */
+export function isAwake({ phaseMs }: Interview): boolean {
+  return phaseMs >= WAKE_MS;
+}
+
+/** The question being asked, in either question round. */
+export function currentQuestion({ stage, plan, questionIndex }: Interview): ResumeQuestion | HrQuestion | undefined {
+  return (stage === 1 ? plan.resume : plan.hr)[questionIndex];
+}
+
 /** Answers the current question. */
 export function answer(interview: Interview, chosen: number): Interview {
   const { phase, phaseMs, plan, questionIndex, stage } = interview;
-  if (phase !== 'asking' || phaseMs < TOO_EARLY_MS) return interview;
+  if (phase !== 'asking' || !isAwake(interview)) return interview;
 
   if (stage === 1) {
     const option = plan.resume[questionIndex]?.answers[chosen];
@@ -143,7 +153,7 @@ export function answer(interview: Interview, chosen: number): Interview {
   }
   const option = plan.hr[questionIndex]?.answers[chosen];
   if (!option) return interview;
-  const isGood = option.pleases === moodNow(interview) || option.pleases === moodAt(interview, phaseMs - SWING_FORGIVEN_MS);
+  const isGood = option.pleases === moodNow(interview) || option.pleases === moodAt(interview, phaseMs - OLD_MOOD_MS);
   return replyTo(interview, { isGood, line: isGood ? option.happy : option.unhappy, chosen });
 }
 
@@ -157,15 +167,15 @@ export function moodNow(interview: Interview): Mood {
   return moodAt(interview, interview.phaseMs);
 }
 
-/** True once the HR's mood has swung in this question. */
-export function hasSwung(interview: Interview): boolean {
+/** True once the HR's mood has changed in this question. */
+export function hasMoodChanged(interview: Interview): boolean {
   const { stage, phase, plan, questionIndex } = interview;
   return stage === 3 && phase === 'asking' && moodNow(interview) !== plan.moods[questionIndex]?.first;
 }
 
 function moodAt({ plan, questionIndex }: Interview, ms: number): Mood {
   const { first, then } = plan.moods[questionIndex]!;
-  return then && ms >= SWING_MS ? then : first;
+  return then && ms >= MOOD_CHANGE_MS ? then : first;
 }
 
 /** True while nobody is talking, which is the time to speak. */
@@ -174,14 +184,16 @@ export function isSilent({ phase, phaseMs, plan }: Interview): boolean {
 }
 
 /** True just after an interruption. */
-export function isStaring({ phase, phaseMs, interruptedAt }: Interview): boolean {
-  return phase === 'talking' && interruptedAt !== undefined && phaseMs < interruptedAt + STARE_MS;
+export function isStaring(interview: Interview): boolean {
+  const { phase, phaseMs, interruptedAt } = interview;
+  if (phase !== 'talking' || interruptedAt === undefined || isSilent(interview)) return false;
+  return phaseMs < interruptedAt + STARE_MS;
 }
 
 /** Speaks in the discussion: a point in a silence, an interruption at any other time. */
 export function speak(interview: Interview): Interview {
   const { phase, phaseMs, plan, usedSilence } = interview;
-  if (phase !== 'talking' || isStaring(interview)) return interview;
+  if (phase !== 'talking' || !isAwake(interview) || isStaring(interview)) return interview;
 
   const silence = plan.silences.find((start) => phaseMs >= start && phaseMs <= start + SILENCE_MS + LATE_MS);
   if (silence === undefined) {
@@ -193,7 +205,7 @@ export function speak(interview: Interview): Interview {
 
   const after = { ...interview, points: interview.points + 1, usedSilence: silence };
   if (after.points < POINTS_NEEDED) return after;
-  return react(after, { isGood: true, line: 'Four points! Nobody knows what they meant. Perfect.' });
+  return react(after, { isGood: true, line: 'Done! Nobody knows what you meant. Perfect.' });
 }
 
 function startPhase(interview: Interview, phase: Interview['phase']): Interview {
@@ -225,7 +237,7 @@ function passStage(interview: Interview): Interview {
   return startPhase({ ...passed, stage: interview.stage === 1 ? 2 : 3, questionIndex: 0 }, 'intro');
 }
 
-/** Every mood appears once, then the last two questions have a swing. */
+/** Every mood appears once, then it changes during the last two questions. */
 function planMoods(random: Random): Plan['moods'] {
   const [a, b, c] = shuffle(MOODS, random) as [Mood, Mood, Mood];
   return [{ first: a }, { first: b }, { first: c, then: a }, { first: b, then: c }];

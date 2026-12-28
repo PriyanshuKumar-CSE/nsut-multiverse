@@ -11,7 +11,7 @@ export interface ResumeAnswer {
   readonly reaction: string;
 }
 
-/** Turns three jokes into a question, so that every one has exactly one good answer. */
+/** Turns three jokes into a question with exactly one good answer: the one that sounds like a boast. */
 function resume(
   question: string,
   jokes: Record<'stretch' | 'truth' | 'lie', readonly [text: string, reaction: string]>,
@@ -22,32 +22,32 @@ function resume(
 
 export const RESUME_QUESTIONS: readonly ResumeQuestion[] = [
   resume('Your resume says "Team Leader". Which team?', {
-    stretch: ['I led the group project. From the back.', 'Leading from behind. Very strategic.'],
+    stretch: ['I led our project right up to the deadline.', 'And not one minute past it. Strong.'],
     truth: ['I made the WhatsApp group. Then I muted it.', 'The founder AND the first to leave. Wow.'],
     lie: ['The national cricket team. Weekends only.', 'I also play there. Never seen you.'],
   }),
   resume('"Fluent in five languages." Which five?', {
     stretch: ['C, C++, Java, Python and Hinglish.', 'Finally, someone who can talk to our printer.'],
-    truth: ['One. The other four are also Hindi.', 'Points for loyalty. Only for loyalty.'],
+    truth: ['One. In the others I can only say hello.', 'Hello. Goodbye. See? I speak it too.'],
     lie: ['All of them. Including dolphin.', 'The dolphin on our panel disagrees.'],
   }),
   resume('You "managed a budget of one lakh". Really?', {
-    stretch: ['Fest sponsorship. Some of it even arrived.', 'Money that never came? You understand finance.'],
+    stretch: ['Fest sponsorship. Very large numbers.', 'Were the numbers money? Never mind. Impressive.'],
     truth: ['It was board game money.', 'And you still went bankrupt, I assume.'],
     lie: ['One lakh crore. I rounded down.', 'Security, please check this person\'s bag.'],
   }),
   resume('It says "Machine Learning expert". Explain.', {
-    stretch: ['I trained a model. It only says "75%".', 'It knows more than most students. Excellent.'],
+    stretch: ['I trained a model to predict attendance.', 'Does it always say 74%? Then it works.'],
     truth: ['The hostel washing machine. I am learning.', 'Come back when you reach the spin cycle.'],
     lie: ['The machines learned from me.', 'That explains the machines.'],
   }),
   resume('"Works well under pressure." What pressure?', {
     stretch: ['Four submissions, one night, one charger.', 'ONE charger? You have seen war.'],
     truth: ['A pressure cooker. It was for Maggi.', 'Technically correct. Emotionally, no.'],
-    lie: ['I defuse bombs between lectures.', 'In which slot? We checked the timetable.'],
+    lie: ['I work at the bottom of the ocean.', 'Then why is your resume dry?'],
   }),
   resume('Skills: "Leadership, Teamwork, MS Word". Proof?', {
-    stretch: ['I merged four people\'s Word files. Alone.', 'And the fonts MATCHED? You are a hero.'],
+    stretch: ['I united four Word files into one.', 'And the fonts MATCHED? You are a hero.'],
     truth: ['I can make text bold.', 'Please be bold somewhere else.'],
     lie: ['I invented MS Word. In MS Word.', 'Not responding. Like your invention.'],
   }),
@@ -57,27 +57,27 @@ export const RESUME_QUESTIONS: readonly ResumeQuestion[] = [
     lie: ['I was CEO of Home. We had 900 floors.', 'And yet, no experience with lifts.'],
   }),
   resume('"Excellent attendance." Our records say 74.9%.', {
-    stretch: ['That is 75%, with modern rounding.', 'Rounding UP! Send this one to Finance.'],
-    truth: ['My friend has excellent attendance. For me.', 'Lovely. We will hire your friend.'],
+    stretch: ['That is 75%, in modern rounding.', 'Rounding UP! Send this one to Finance.'],
+    truth: ['I was asleep. My friend said "Present".', 'Lovely. We will hire your friend.'],
     lie: ['I attended classes that did not exist.', 'So did the teacher. Still no.'],
   }),
   resume('You "built an app with 10,000 users". Which app?', {
-    stretch: ['An attendance calculator. They all panicked.', 'You turned fear into growth. Very corporate.'],
+    stretch: ['An attendance calculator. A campus hit.', 'You turned panic into growth. Very corporate.'],
     truth: ['Ten users. The zeros are for design.', 'The zeros were the best part.'],
     lie: ['The internet. You may have heard of it.', 'It was down this morning. Explain yourself.'],
   }),
   resume('Hobbies: "Reading". What did you read last?', {
-    stretch: ['The syllabus. One night before. Twice.', 'A thriller fan! With such a sad ending.'],
+    stretch: ['The whole syllabus. In a single night.', 'A thriller fan! With such a sad ending.'],
     truth: ['This question.', 'And you still struggled with it.'],
     lie: ['Every book. The library is empty now.', 'So YOU have our copy. That is a fine.'],
   }),
   resume('"Public speaking." Where have you spoken?', {
-    stretch: ['I said "Present, sir!" for a whole row.', 'Volume. Range. Teamwork. Beautiful.'],
+    stretch: ['To a full lecture hall. Every morning.', '"Present, sir!" counts. Beautiful volume.'],
     truth: ['I once asked for extra chutney. Quietly.', 'Did you get it? No? I see. Next.'],
     lie: ['On the moon. Great crowd.', 'There is no atmosphere there. Or here.'],
   }),
   resume('You know "Photoshop". What is your best work?', {
-    stretch: ['My resume photo. I was asleep in it.', 'You look almost employed!'],
+    stretch: ['My resume photo. I added the confidence.', 'You look almost employed!'],
     truth: ['I know where the icon is.', 'Good. Please leave it there.'],
     lie: ['This building. I drew it last night.', 'Then go and fix the lift.'],
   }),

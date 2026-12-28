@@ -1,4 +1,5 @@
-// All the pictures, drawn in code. Each is drawn once, at twice its size so it stays sharp.
+// All the pictures. Your Mission doesn't need a file like this: you can load image files in preload() instead.
+// These are drawn in code, once each, at twice their size so they stay sharp.
 
 import { makeInkPicture, type Ink } from '../../core/picture';
 import { SCREEN } from '../../core/screen';
@@ -133,6 +134,7 @@ const FACES: Record<HrFace, Face> = {
   shocked: { brows: [[12, 14], [12, 14]], eyes: 1.25, look: 2, mouth: 'open' },
 };
 
+// The card picture, card.svg, is a copy of the suspicious face.
 function paintHr(ink: Ink, face: Face): void {
   // A purple blazer that has seen many budgets.
   shape(ink, '#5b2f91', [22, 220], [34, 172], [84, 150], [136, 150], [186, 172], [198, 220]);
