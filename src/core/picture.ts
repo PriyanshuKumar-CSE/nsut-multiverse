@@ -27,7 +27,7 @@ export function makeInkPicture(
 ): void {
   if (scene.textures.exists(name)) return;
   const picture = scene.textures.createCanvas(name, Math.ceil(width), Math.ceil(height));
-  if (!picture) return;
+  if (!picture) throw new Error(`The picture "${name}" could not be made`);
   paint(picture.getContext());
   picture.refresh();
 }

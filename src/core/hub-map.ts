@@ -12,6 +12,16 @@ export interface Box extends Point {
   readonly height: number;
 }
 
+interface Edges {
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
+}
+export function edges({ x, y, width, height }: Box): Edges {
+  return { left: x - width / 2, right: x + width / 2, top: y - height / 2, bottom: y + height / 2 };
+}
+
 export const HUB = { width: 1280, height: 760 } as const;
 export const START: Point = { x: 640, y: 440 };
 /** What the camera can see: the map, and some of the space it floats in. */
@@ -66,6 +76,7 @@ const TRUNK = { width: 22, height: 16 } as const;
 
 export interface HubPortal extends Dimension, Point {
   readonly building: Box;
+  /** How high the building stands, in pixels. */
   readonly tall: number;
 }
 
@@ -94,16 +105,19 @@ export function isAtFinalPortal({ x, y }: Point): boolean {
 }
 
 /** Whether this Portal's building stands between the player and the camera. */
-export function isHiding({ building, tall }: HubPortal, { x, y }: Point): boolean {
-  const front = building.y + building.height / 2;
-  const right = building.x + building.width / 2;
-  const chest = y - PLAYER_CHEST;
-  return (
-    y < front &&
-    chest > front - building.height - tall &&
-    x < right &&
-    x > right - building.width - tall * LEAN
-  );
+export function isHiding({ building, tall }: HubPortal, player: Point): boolean {
+  const { left, right, top, bottom } = edges(building);
+  return isBehind({ left: left - tall * LEAN, right, top: top - tall, bottom }, player);
+}
+
+/** The same, for the arch of the Final Portal. */
+export function isFinalPortalHiding(player: Point): boolean {
+  const { x, y } = FINAL_PORTAL;
+  return isBehind({ left: x - 50, right: x + 70, top: y - 102, bottom: y + 2 }, player);
+}
+
+function isBehind({ left, right, top, bottom }: Edges, { x, y }: Point): boolean {
+  return x > left && x < right && y - PLAYER_CHEST > top && y < bottom;
 }
 
 /** Where the player appears after leaving a Dimension. */

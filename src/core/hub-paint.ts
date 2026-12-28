@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { HUB, LEAN, PATHS, PORTALS, TREES, type HubPortal } from './hub-map';
+import { HUB, LEAN, PATHS, PORTALS, TREES, edges, type HubPortal } from './hub-map';
 import type { Ink } from './picture';
 
 // The Hub's pictures, drawn with light from the left so the flat map looks solid.
@@ -81,14 +81,15 @@ function paintGrass(ink: Ink): void {
 function paintPaths(ink: Ink): void {
   for (const [edge, colour] of [[5, '#8f7d58'], [0, '#d6c196']] as const) {
     ink.fillStyle = colour;
-    for (const { x, y, width, height } of PATHS) {
-      ink.fillRect(x - width / 2 - edge, y - height / 2 - edge, width + edge * 2, height + edge * 2);
+    for (const path of PATHS) {
+      const { left, top } = edges(path);
+      ink.fillRect(left - edge, top - edge, path.width + edge * 2, path.height + edge * 2);
     }
   }
   ink.fillStyle = '#c7b185';
-  for (const { x, y, width, height } of PATHS) {
-    const left = x - width / 2;
-    const top = y - height / 2;
+  for (const path of PATHS) {
+    const { width, height } = path;
+    const { left, top } = edges(path);
     for (let slab = 0; slab < Math.max(width, height); slab += 26) {
       if (width > height) ink.fillRect(left + slab, top, 2, height);
       else ink.fillRect(left, top + slab, width, 2);
@@ -99,8 +100,7 @@ function paintPaths(ink: Ink): void {
 function paintShadows(ink: Ink): void {
   for (const { building, tall } of PORTALS) {
     const [across, down] = [tall * 0.62, tall * 0.3];
-    const [left, right] = [building.x - building.width / 2, building.x + building.width / 2];
-    const [top, bottom] = [building.y - building.height / 2, building.y + building.height / 2];
+    const { left, right, top, bottom } = edges(building);
     polygon(
       ink,
       SHADOW,
@@ -232,6 +232,23 @@ function archShape(ink: Ink, middle: number, half: number, tall: number, colour:
   ink.lineTo(middle + half, floor);
   ink.lineTo(middle - half, floor);
   ink.fill();
+}
+
+export const SWIRL_SIZE = 104;
+
+/** The part of a Portal that turns. */
+export function paintSwirl(ink: Ink, colour: number): void {
+  ink.translate(SWIRL_SIZE / 2, SWIRL_SIZE / 2);
+  for (let arm = 0; arm < 4; arm++) {
+    for (let step = 0; step < 14; step++) {
+      const angle = (arm * Math.PI) / 2 + step * 0.2;
+      const away = 6 + step * 3;
+      const size = 2.4 + step * 0.4;
+      ink.globalAlpha = 0.45 + step * 0.035;
+      ink.fillStyle = shade(step % 3 === 0 ? 0xffffff : colour, 1);
+      oval(ink, Math.cos(angle) * away, Math.sin(angle) * away, size, size);
+    }
+  }
 }
 
 export const BEAM_WIDTH = 64;

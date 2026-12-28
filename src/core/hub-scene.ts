@@ -4,7 +4,7 @@ import { playableMission } from './dimensions';
 import { AVATAR_ORIGIN, avatarPicture } from './avatar-art';
 import { currentPlayer } from './current-player';
 import { isDemo } from './game-storage';
-import { addMapText, drawCampus, drawFinalPortal, type Campus } from './hub-art';
+import { addMapText, drawCampus, type Campus } from './hub-art';
 import { HUB, PLAYER_FEET, VIEW, besidePortal, isAtFinalPortal, portalAt, walls } from './hub-map';
 import { missions } from './missions';
 import { DEFAULT_AVATAR } from './player';
@@ -34,8 +34,7 @@ export class HubScene extends Phaser.Scene {
     this.leaving = false;
     const { aura, won } = playerProgress.read();
     this.attendance = attendanceOf(missions, won);
-    this.campus = drawCampus(this);
-    drawFinalPortal(this, this.attendance);
+    this.campus = drawCampus(this, this.attendance);
 
     const { nickname = '', avatar = DEFAULT_AVATAR } = currentPlayer.read() ?? {};
     const start = at ?? besidePortal(from);
