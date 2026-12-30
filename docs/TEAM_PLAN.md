@@ -263,26 +263,29 @@ The numbers are starting points, so change them if your Mission is too easy, too
 - **Demo stage:** 1
 - **Also test:** the cone's edge, and that holding the button after a warning doesn't start a new peek.
 
-### 5.2 APJ – Which APJ?
+### 5.2 APJ – Chit Happens
 
-**Idea:** It's 8:59. You're a fresher, there are 11 APJ rooms, and your class keeps moving.
+**Idea:** you're a fresher, and your class rep has hidden four chits in the APJ building. Steal them all without being caught, then catch the last bus.
 
-**Controls:** Arrow keys or WASD, or an on-screen thumbstick.
+**Controls:** arrow keys or WASD, or an on-screen thumbstick. Everything else has a button and a key: use a door or item (E), sit down to hide (F), throw a paper plane (Space), open the map (M), and answer a lecturer (1, 2 or 3).
 
-| Stage | Time | What happens |
+| Stage | Chits | What happens |
 |---|---|---|
-| 1 | 40 s | A notice names your room. Find it among 11 numbered doors. |
-| 2 | 45 s | Halfway there, the class group says the room has changed. Crowds now block some corridors. |
-| 3 | 45 s | The room changes twice. Two seniors give directions, and one is lying. Get in before the lecturer does. |
+| 1 | APJ 1 and 10 | Guards patrol the corridors. A Professor watches each room, and APJ 10 also has CCTV. |
+| 2 | APJ 7 | Two Examiners watch one room. |
+| 3 | APJ 11 | The lights go out now and then, and nobody can see. Then run to the bus. |
 
-- **View:** top-down, with one map used for all three stages. Always show the current room number on screen.
-- **Wrong door:** costs 5 seconds and shows an awkward "Sorry, wrong class."
-- **Lose if:** time runs out, or the lecturer gets in first.
-- **Score:** 400 for winning, plus up to 200 per stage for time left.
+- **Clock:** one clock of 150 s runs through all three stages. The demo has 45 s and starts near APJ 7. The clock stops while the map or a lecturer's question is open.
+- **Building:** APJ 1 to 11 are joined by corridors, side passages and five staircases. The other seven rooms have chai, which gives 8 more seconds and a paper plane. A room with a chit stays shut until its stage.
+- **Being seen:** guards, lecturers and CCTV have sight cones, which stop at furniture. The red bar fills while someone sees you.
+- **Hiding:** sit on an empty seat, or throw a plane so everyone but the CCTV looks away.
+- **Excuses:** a lecturer who catches you asks a question. A good answer works once in each room, and only below 60% doubt.
+- **Lose if:** guards catch you 3 times, you get 3 strikes in classrooms, or time runs out.
+- **Score:** 700 for winning, plus up to 200 for time left and up to 100 for having no strikes. A loss gives 125 for each chit.
 - **Card:** The Lost Fresher, "Bhaiya, APJ 7 kahan hai?"
-- **Titles:** Human Google Maps (win), Attended the Wrong Class (3 or more wrong doors), Certified Lost Fresher (other losses).
+- **Titles:** Human Google Maps (win), Caught in 4K (caught 3 times), Certified Lost Fresher (other losses).
 - **Demo stage:** 2
-- **Also test:** a new room is never the one you're standing at, and every room can always be reached.
+- **Also test:** every chit, chai and the bus can always be reached, and a full run can be won.
 
 ### 5.3 DoD – Draw to Survive
 
