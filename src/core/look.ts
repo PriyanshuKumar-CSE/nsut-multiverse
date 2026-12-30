@@ -22,6 +22,10 @@ export const COLOURS = {
   coral: 0xff957a,
   /** The boards with names on the campus. */
   sign: 0x12506b,
+  /** The edge under a yellow button. */
+  yellowEdge: 0xb98312,
+  /** The edge under a dark button. */
+  panelEdge: 0x0a2126,
 } as const;
 
 /** Use as a `fontFamily`. Heading is heavy and slanted, for a few big words. */

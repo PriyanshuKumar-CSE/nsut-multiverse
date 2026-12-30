@@ -31,7 +31,7 @@ export class ResultScene extends Phaser.Scene {
     addHeading(this, 62, won ? 'PASSED' : 'FAILED', { size: 98, colour: mood });
     addKicker(this, 196, earned.isNewTitle ? 'NEW TITLE' : 'TITLE');
     addText(this, LEFT, 216, result.title, { size: 32, colour: COLOURS.yellow, isHeading: true, fit: 500 });
-    addText(this, LEFT, 264, result.reason, { size: 19, wrap: 460 }).setLineSpacing(2);
+    addText(this, LEFT, 264, result.reason, { size: 19, wrap: 460, fitHeight: 72 });
 
     const score = new Pill(this, LEFT, 340, `Score ${result.score} / 1000`);
     const aura = `Aura ${formatAuraChange(earned.auraChange)}  (now ${formatAura(earned.progress.aura)})`;

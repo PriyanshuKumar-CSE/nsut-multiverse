@@ -2,15 +2,13 @@ import Phaser from 'phaser';
 import { Button } from './button';
 import type { ButtonSpot } from './screen';
 
-/** x and y are the centre of the button. */
-export interface MenuItem extends Pick<ButtonSpot, 'x' | 'y'>, Partial<Pick<ButtonSpot, 'width' | 'height'>> {
+export interface MenuItem extends ButtonSpot {
   label: string;
   /** The first button is the main one, unless you say otherwise. */
   isMain?: boolean;
   onChoose: () => void;
 }
 
-const BUTTON = { width: 400, height: 56 } as const;
 /** A menu waits for a pause this long, so mashing a button in a Mission can't choose something. */
 const QUIET_MS = 400;
 
@@ -40,7 +38,7 @@ export function addMenu(scene: Phaser.Scene, items: MenuItem[]): void {
   };
 
   const buttons = items.map(({ onChoose: _, ...item }, index) =>
-    new Button(scene, { ...BUTTON, isMain: index === 0, ...item, onPress: () => choose(index) }).on('pointerover', () => select(index)),
+    new Button(scene, { isMain: index === 0, ...item, onPress: () => choose(index) }).on('pointerover', () => select(index)),
   );
 
   function select(index: number): void {

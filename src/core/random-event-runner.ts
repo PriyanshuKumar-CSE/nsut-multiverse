@@ -100,7 +100,7 @@ export class RandomEventRunner {
 
   #startPotato(): void {
     const remove = this.#player?.active ? drawAsPotato(this.#player) : addCornerPotato(this.mission);
-    const notice = addCentredText(this.mission, SCREEN.height - 32, 'POTATO MODE!', 36, css(COLOURS.yellow))
+    const notice = addCentredText(this.mission, SCREEN.height - 32, 'POTATO MODE!', 36, COLOURS.yellow)
       .setFontFamily(FONTS.heading)
       .setStroke(css(COLOURS.deep), 10)
       .setScrollFactor(0)

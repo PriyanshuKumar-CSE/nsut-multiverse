@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { COLOURS, css } from './look';
 import { box, fade, inside, line, oval, shape, type Spot } from './ink';
 import { FONTS } from './look';
 import { makeInkPicture, type Ink } from './picture';
@@ -21,7 +22,11 @@ export const AVATAR = { width: DRAWING.width * HUB_SCALE, height: DRAWING.height
 export const AVATAR_ORIGIN = { x: 0.5, y: DRAWING.feet / DRAWING.height } as const;
 
 /** Makes the Avatar's picture if needed, and returns its texture name. `size` 1 is for the Hub, and bigger ones are for close up. */
-export function avatarPicture(scene: Phaser.Scene, avatar: AvatarId, { step = 'standing', size = 1 }: { step?: Step; size?: number } = {}): string {
+export function avatarPicture(
+  scene: Phaser.Scene,
+  avatar: AvatarId,
+  { step = 'standing', size = 1 }: { step?: Step; size?: number } = {},
+): string {
   const texture = `avatar:${avatar}:${step}:${size}`;
   const scale = HUB_SCALE * size;
   makeInkPicture(scene, texture, DRAWING.width * scale, DRAWING.height * scale, (ink) => {
@@ -48,9 +53,9 @@ interface Clothes {
 }
 
 const HAIR = '#2b1a14';
-const CREAM = '#fff5dc';
-const YELLOW = '#ffcb40';
-const MINT = '#7aeacd';
+const CREAM = css(COLOURS.cream);
+const YELLOW = css(COLOURS.yellow);
+const MINT = css(COLOURS.mint);
 const HEAD = 12.5;
 const { middle: MIDDLE } = DRAWING;
 const BOTH_SIDES = [-1, 1] as const;
@@ -85,7 +90,9 @@ const CLOTHES: Record<AvatarId, Clothes> = {
       for (const x of [20, 27, 34]) box(ink, '#ffffff', x, neck + 2, 2, 19);
     },
     hat: (ink, y) => {
-      for (const [x, up] of [[-9, 14], [0, 18], [9, 15]] as const) line(ink, HAIR, 4, [MIDDLE + x * 0.7, y - HEAD + 3], [MIDDLE + x, y - up]);
+      for (const [x, up] of [[-9, 14], [0, 18], [9, 15]] as const) {
+        line(ink, HAIR, 4, [MIDDLE + x * 0.7, y - HEAD + 3], [MIDDLE + x, y - up]);
+      }
       box(ink, '#ff9fb2', MIDDLE - HEAD, y - 8, HEAD * 2, 7, 3.5);
     },
     eyes: (ink, y) => {

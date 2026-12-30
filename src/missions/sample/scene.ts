@@ -1,4 +1,4 @@
-import { COLOURS, css } from '../../core/look';
+import { COLOURS } from '../../core/look';
 import { MissionScene } from '../../core/mission';
 import { SCREEN } from '../../core/screen';
 import { addCentredText } from '../../core/text';
@@ -18,7 +18,7 @@ export class SampleScene extends MissionScene {
   create(): void {
     this.lecture = newLecture(this.startStage, this.isDemo);
 
-    this.stageText = addCentredText(this, 70, '', 32, css(COLOURS.yellow));
+    this.stageText = addCentredText(this, 70, '', 32, COLOURS.yellow);
     this.timeText = addCentredText(this, 120, '', 24);
     this.face = addCentredText(this, 260, '', 72);
     this.add.rectangle(SCREEN.width / 2, 390, BAR_WIDTH + 12, 52).setStrokeStyle(4, COLOURS.cream);

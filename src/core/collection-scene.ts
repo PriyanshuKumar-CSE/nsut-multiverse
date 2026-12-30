@@ -20,12 +20,13 @@ interface CollectionData {
   page?: Page;
 }
 
-const LEFT = 30;
+const EDGE = 30;
 const COLUMN = 304;
 const COLUMNS = 3;
 const CARD = { width: 292, height: 114, picture: 94, top: 76, row: 124 } as const;
-const TITLES = { rows: 10, top: 80, row: 36 } as const;
-const BUTTON_Y = 484;
+const TITLES = { rows: 11, top: 76, row: 34 } as const;
+const BACK = { ...MAIN_BUTTON, x: 135, y: 484, height: 50 } as const;
+const OTHER = { ...OTHER_BUTTON, x: 329, y: 484, height: 50 } as const;
 
 const pictureKey = (mission: MissionInfo) => `card:${mission.id}`;
 
@@ -50,11 +51,10 @@ export class CollectionScene extends Phaser.Scene {
     else this.showTitles(progress);
 
     const other: Page = page === 'cards' ? 'titles' : 'cards';
-    const row = (button: typeof MAIN_BUTTON) => ({ ...button, x: button.x - MAIN_BUTTON.x + LEFT + MAIN_BUTTON.width / 2, y: BUTTON_Y, height: 50 });
     addMenu(this, [
-      { ...row(MAIN_BUTTON), label: 'Back to campus', onChoose: () => this.scene.start('hub', { at }) },
+      { ...BACK, label: 'Back to campus', onChoose: () => this.scene.start('hub', { at }) },
       {
-        ...row(OTHER_BUTTON),
+        ...OTHER,
         label: other === 'titles' ? 'See Titles' : 'See Cards',
         onChoose: () => this.scene.start('collection', { at, page: other }),
       },
@@ -63,8 +63,8 @@ export class CollectionScene extends Phaser.Scene {
   }
 
   private showHeading(heading: string, count: string): void {
-    addText(this, LEFT, 10, heading, { size: 40, colour: COLOURS.yellow, isHeading: true }).setAngle(-1.5);
-    addText(this, SCREEN.width - LEFT, 30, count, { size: 18, colour: COLOURS.mint }).setOrigin(1, 0);
+    addText(this, EDGE, 10, heading, { size: 40, colour: COLOURS.yellow, isHeading: true }).setAngle(-1.5);
+    addText(this, SCREEN.width - EDGE, 30, count, { size: 18, colour: COLOURS.mint }).setOrigin(1, 0);
   }
 
   private showCards({ won }: Progress): void {
@@ -73,7 +73,7 @@ export class CollectionScene extends Phaser.Scene {
     this.showHeading('CHARACTER CARDS', `${count} of ${DIMENSIONS.length} unlocked`);
 
     DIMENSIONS.forEach((dimension, index) => {
-      const x = LEFT + (index % COLUMNS) * COLUMN;
+      const x = EDGE + (index % COLUMNS) * COLUMN;
       const y = CARD.top + Math.floor(index / COLUMNS) * CARD.row;
       this.showCard(x, y, dimension, unlocked.find(({ id }) => id === dimension.id));
     });
@@ -113,8 +113,8 @@ export class CollectionScene extends Phaser.Scene {
     }
 
     unlocked.slice(0, TITLES.rows * COLUMNS).forEach((title, index) => {
-      const x = LEFT + Math.floor(index / TITLES.rows) * COLUMN;
-      new Pill(this, x, TITLES.top + (index % TITLES.rows) * TITLES.row, title, { height: 32, fit: CARD.width - 24 });
+      const x = EDGE + Math.floor(index / TITLES.rows) * COLUMN;
+      new Pill(this, x, TITLES.top + (index % TITLES.rows) * TITLES.row, title, { height: 30, fit: CARD.width - 24 });
     });
   }
 }

@@ -120,7 +120,7 @@
   border: 0;
   border-radius: 12px;
   background: var(--yellow);
-  box-shadow: 0 5px 0 #b98312;
+  box-shadow: 0 5px 0 var(--yellowEdge);
   color: var(--deep);
   font: 21px var(--body);
   cursor: pointer;
@@ -129,7 +129,7 @@
 .choose-player button[type='button'] {
   flex-basis: 140px;
   background: var(--panel);
-  box-shadow: 0 5px 0 #0a2126;
+  box-shadow: 0 5px 0 var(--panelEdge);
   color: var(--cream);
 }
 
@@ -172,10 +172,6 @@
   .choose-player h1 {
     margin-bottom: 8px;
     font-size: 34px;
-  }
-
-  .choose-player :is(input[type='text'], select) {
-    height: 44px;
   }
 
   .choose-player .note {

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { HUB, LEAN, PATHS, PORTALS, TREES, VIEW, edges, type HubPortal } from './hub-map';
 import { ball, box, fade, inside, line, oval, shape } from './ink';
-import { FONTS, css, mix } from './look';
+import { COLOURS, FONTS, css, mix } from './look';
 import type { Ink } from './picture';
 
 // The Hub's pictures: a warm afternoon, with light from the left so the flat map looks solid.
@@ -100,7 +100,7 @@ function paintFlowerBeds(ink: Ink): void {
       oval(ink, 'rgba(20,50,40,.3)', x + 7, y + 10, 22, 9);
       for (const across of [-12, 0, 12]) ball(ink, x + across, y, 11, ...BUSH);
       for (let flower = 0; flower < 6; flower++) {
-        oval(ink, flower % 2 ? '#ffcb40' : '#ff8d73', x - 16 + flower * 6.4, y - 5 + (flower % 3) * 4, 2.4);
+        oval(ink, flower % 2 ? css(COLOURS.yellow) : '#ff8d73', x - 16 + flower * 6.4, y - 5 + (flower % 3) * 4, 2.4);
       }
     }
   }
@@ -168,12 +168,12 @@ function paintWindow(ink: Ink, x: number, y: number, light: number): void {
 
 function paintSign(ink: Ink, sign: string, width: number, colour: number): void {
   box(ink, 'rgba(60,35,20,.35)', 12, 20, width - 20, 32, 4);
-  box(ink, '#12506b', 10, 16, width - 20, 32, 4);
+  box(ink, css(COLOURS.sign), 10, 16, width - 20, 32, 4);
   box(ink, css(colour), 10, 44, width - 20, 4, 2);
   ink.font = `27px ${FONTS.heading}`;
   ink.textAlign = 'center';
   ink.textBaseline = 'middle';
-  ink.fillStyle = '#fff5dc';
+  ink.fillStyle = css(COLOURS.cream);
   ink.fillText(sign, width / 2, 31, width - 34);
 }
 
@@ -230,10 +230,10 @@ export function paintArch(ink: Ink, colour: number): void {
     archShape(ink, ARCH.middle + back, 34, 80 - back * 0.3, mix(0x7c5a3c, 0x000000, (back / thickness) * 0.4));
   }
   archShape(ink, ARCH.middle, 34, 80, '#e9d2a4');
-  archShape(ink, ARCH.middle, 28, 73, mix(colour, 0x12506b, 0.25));
+  archShape(ink, ARCH.middle, 28, 73, mix(colour, COLOURS.sign, 0.25));
   archShape(ink, ARCH.middle, 22, 66, '#0e2b33');
   for (const x of [2, 58]) box(ink, 'rgba(120,80,40,.35)', x, 58, 11, 2);
-  box(ink, '#ffcb40', ARCH.middle - 5, 3, 10, 9, 2);
+  box(ink, css(COLOURS.yellow), ARCH.middle - 5, 3, 10, 9, 2);
 }
 
 function archShape(ink: Ink, middle: number, half: number, tall: number, colour: string): void {

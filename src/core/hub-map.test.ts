@@ -11,6 +11,7 @@ import {
   VIEW,
   besidePortal,
   isAtFinalPortal,
+  isClearOfTopBar,
   isFinalPortalHiding,
   isHiding,
   portalAt,
@@ -154,6 +155,18 @@ describe('what is behind a Portal', () => {
       const { name } = FINAL_PORTAL_SIGN;
       expect(name.y - name.height / 2 - topOfScreen).toBeGreaterThan(HUB_BAR.bottom);
     }
+  });
+
+  it('never shows words of the Final Portal under those labels, wherever the player stands', () => {
+    for (let playerY = 0; playerY <= HUB.height; playerY++) {
+      const topOfScreen = playerY - SCREEN.height / 2;
+      for (const { y, height } of Object.values(FINAL_PORTAL_SIGN)) {
+        const topOfWords = y - height / 2 - topOfScreen;
+        const isCovered = topOfWords < HUB_BAR.bottom && topOfWords + height > HUB_BAR.top;
+        expect(isCovered && isClearOfTopBar({ y, height }, topOfScreen)).toBe(false);
+      }
+    }
+    expect(isClearOfTopBar(FINAL_PORTAL_SIGN.name, START.y - SCREEN.height / 2)).toBe(true);
   });
 
   it('starts the player clear of the words of the Final Portal', () => {

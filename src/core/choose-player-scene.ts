@@ -48,6 +48,7 @@ export class ChoosePlayerScene extends Phaser.Scene {
     const closeUp = () => avatarPicture(this, chosenAvatar(), { size: 5 });
     const model = this.add.image(SPOT.x, SPOT.feet, closeUp()).setOrigin(AVATAR_ORIGIN.x, AVATAR_ORIGIN.y);
     form.addEventListener('change', () => {
+      if (model.texture.key === closeUp()) return; // they changed something else
       model.setTexture(closeUp());
       this.tweens.add({ targets: model, scaleY: { from: 0.94, to: 1 }, duration: 200, ease: 'Back.easeOut' });
     });

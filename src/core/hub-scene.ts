@@ -132,6 +132,7 @@ export class HubScene extends Phaser.Scene {
   override update(time: number): void {
     if (this.leaving) return;
     this.campus.revealPlayer(this.player);
+    this.campus.clearTopBar(this.cameras.main.scrollY);
 
     const direction = this.direction();
     this.player.setVelocity(direction.x * WALKING_SPEED, direction.y * WALKING_SPEED);

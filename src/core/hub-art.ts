@@ -1,6 +1,19 @@
 import Phaser from 'phaser';
 import { NEEDED, type Attendance } from './attendance';
-import { FINAL_PORTAL, FINAL_PORTAL_SIGN, HUB, LEAN, PORTALS, TREES, VIEW, edges, isFinalPortalHiding, isHiding, type HubPortal } from './hub-map';
+import {
+  FINAL_PORTAL,
+  FINAL_PORTAL_SIGN,
+  HUB,
+  LEAN,
+  PORTALS,
+  TREES,
+  VIEW,
+  edges,
+  isClearOfTopBar,
+  isFinalPortalHiding,
+  isHiding,
+  type HubPortal,
+} from './hub-map';
 import {
   ARCH,
   BEAM_WIDTH,
@@ -37,6 +50,8 @@ type Spot = Pick<HubPortal, 'x' | 'y'>;
 export interface Campus {
   /** Call every frame. Anything tall fades while the player is behind it. */
   revealPlayer(player: Spot): void;
+  /** Call every frame. Hides words that would be under the labels at the top of the screen. */
+  clearTopBar(topOfScreen: number): void;
 }
 
 export function drawCampus(scene: Phaser.Scene, attendance: Attendance): Campus {
@@ -52,9 +67,10 @@ export function drawCampus(scene: Phaser.Scene, attendance: Attendance): Campus 
     drawLight(scene, portal, { scale: 1, tall: 92 });
     return { picture: drawBuilding(scene, portal), hides: (player: Spot) => isHiding(portal, player) };
   });
+  const finalPortal = drawFinalPortal(scene, attendance);
   const tallThings = [
     ...buildings,
-    { picture: drawFinalPortal(scene, attendance), hides: isFinalPortalHiding },
+    { picture: finalPortal.arch, hides: isFinalPortalHiding },
   ];
   return {
     revealPlayer: (player) => {
@@ -62,6 +78,9 @@ export function drawCampus(scene: Phaser.Scene, attendance: Attendance): Campus 
         const wanted = hides(player) ? 0.45 : 1;
         picture.setAlpha(Phaser.Math.Linear(picture.alpha, wanted, 0.2));
       }
+    },
+    clearTopBar: (topOfScreen) => {
+      for (const { text, sign } of finalPortal.words) text.setVisible(isClearOfTopBar(sign, topOfScreen));
     },
   };
 }
@@ -105,7 +124,7 @@ function drawTrees(scene: Phaser.Scene): void {
 }
 
 /** Bigger than the others, and grey until the player has enough Attendance. */
-function drawFinalPortal(scene: Phaser.Scene, attendance: Attendance): Phaser.GameObjects.Container {
+function drawFinalPortal(scene: Phaser.Scene, attendance: Attendance) {
   const { x, y } = FINAL_PORTAL;
   const { isEnough } = attendance;
   const spot = { x, y: y + 14, colour: isEnough ? 0xffffff : 0x8d8d99 };
@@ -113,9 +132,12 @@ function drawFinalPortal(scene: Phaser.Scene, attendance: Attendance): Phaser.Ga
   if (isEnough) drawLight(scene, { ...spot, colour: 0xfff2b0 }, { scale: 1.5, tall: 300 });
   else addMapText(scene, x, y - 28, `${NEEDED * 100}%`, 24).setDepth(spot.y + PORTAL_LAYER.beam);
   // Above the tree and the buildings, so it can always be read.
-  addMapText(scene, x, FINAL_PORTAL_SIGN.name.y, 'FINAL PORTAL', 22).setDepth(HUB.height);
-  addMapText(scene, x, FINAL_PORTAL_SIGN.status.y, finalPortalStatus(attendance), 17);
-  return arch;
+  const { name, status } = FINAL_PORTAL_SIGN;
+  const words = [
+    { text: addMapText(scene, x, name.y, 'FINAL PORTAL', 22).setDepth(HUB.height), sign: name },
+    { text: addMapText(scene, x, status.y, finalPortalStatus(attendance), 17), sign: status },
+  ];
+  return { arch, words };
 }
 
 function finalPortalStatus({ isEnough, playable, winsLeft }: Attendance): string {

@@ -11,6 +11,8 @@ export interface TextLook {
   wrap?: number;
   /** Shrinks the letters until the text is this narrow. */
   fit?: number;
+  /** Shrinks the letters until the text is this short, after wrapping. */
+  fitHeight?: number;
   align?: 'left' | 'center';
   /** Extra space between letters. */
   spacing?: number;
@@ -22,17 +24,19 @@ export const SLANT = -4;
 
 /** Adds text in the game's fonts. x and y are its top left corner. */
 export function addText(scene: Phaser.Scene, x: number, y: number, text: string, look: TextLook): Phaser.GameObjects.Text {
-  const { size, colour = COLOURS.cream, isHeading = false, wrap, fit, align = 'left', spacing = 0 } = look;
+  const { size, colour = COLOURS.cream, isHeading = false, wrap, fit = Infinity, fitHeight = Infinity, align = 'left', spacing = 0 } = look;
   const words = scene.add.text(x, y, text, {
     fontFamily: isHeading ? FONTS.heading : FONTS.body,
     fontSize: `${size}px`,
     color: css(colour),
     align,
     padding: { x: 4, y: 4 }, // slanted letters stick out
-    ...(wrap ? { wordWrap: { width: wrap } } : { }),
+    ...(wrap ? { wordWrap: { width: wrap } } : {}),
   });
   words.setLetterSpacing(spacing);
-  if (fit) for (let smaller = size - 1; words.width > fit && smaller >= SMALLEST; smaller--) words.setFontSize(smaller);
+  for (let smaller = size - 1; (words.width > fit || words.height > fitHeight) && smaller >= SMALLEST; smaller--) {
+    words.setFontSize(smaller);
+  }
   return words;
 }
 
@@ -42,10 +46,10 @@ export function addCentredText(
   y: number,
   text: string,
   size: number,
-  colour: string = css(COLOURS.cream),
+  colour: number | string = COLOURS.cream,
 ): Phaser.GameObjects.Text {
   return addText(scene, SCREEN.width / 2, y, text, { size, wrap: SCREEN.width - 120, align: 'center' })
-    .setColor(colour)
+    .setColor(typeof colour === 'string' ? colour : css(colour))
     .setOrigin(0.5);
 }
 
@@ -59,7 +63,13 @@ export const addKicker = (scene: Phaser.Scene, y: number, text: string) =>
 
 /** Text on a small dark panel. x and y are its top left corner. */
 export class Pill extends Phaser.GameObjects.Container {
-  constructor(scene: Phaser.Scene, x: number, y: number, text: string, { size = 18, height = 40, ...look }: Partial<TextLook> & { height?: number } = {}) {
+  constructor(
+    scene: Phaser.Scene,
+    x: number,
+    y: number,
+    text: string,
+    { size = 18, height = 40, ...look }: Partial<TextLook> & { height?: number } = {},
+  ) {
     super(scene, x, y);
     const words = addText(scene, 12, height / 2, text, { size, ...look }).setOrigin(0, 0.5);
     this.setSize(words.width + 24, height);

@@ -14,7 +14,7 @@ export const ART_SCALE = 1 / SHARPNESS;
 
 const INK = '#2b1a10';
 const HR_SKIN = '#d99a6c';
-const BLAZER = '#12506b';
+const BLAZER = css(COLOURS.sign);
 const LAPELS = '#1c6f8c';
 
 /** The people at the table. The first is the player. */

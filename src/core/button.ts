@@ -62,7 +62,7 @@ export class Button extends Phaser.GameObjects.Container {
         .fillRoundedRect(left - RING, top - RING, width + RING * 2, height + LIFT + LIP + RING * 2, corner + RING);
     }
     this.#art
-      .fillStyle(this.#isMain ? 0xb98312 : 0x0a2126)
+      .fillStyle(this.#isMain ? COLOURS.yellowEdge : COLOURS.panelEdge)
       .fillRoundedRect(left, top, width, height + LIP + (isSelected ? LIFT : 0), corner)
       .fillStyle(this.#isMain ? COLOURS.yellow : COLOURS.panel)
       .fillRoundedRect(left, top, width, height, corner);

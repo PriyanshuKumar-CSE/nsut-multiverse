@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { COLOURS, css } from '../../core/look';
+import { COLOURS } from '../../core/look';
 import { MissionScene, type Stage } from '../../core/mission';
 import { SCREEN } from '../../core/screen';
 import { addCentredText, addText } from '../../core/text';
@@ -285,7 +285,7 @@ export class TnpScene extends MissionScene {
     );
     this.speakerBubbles = SPEAKER_X.map((x) => new Bubble(this, { x, width: 172, textSize: 17, ...speech }));
     this.playerBubble = new Bubble(this, { x: PLAYER_X - 5, width: 210, textSize: 16, ...speech, fill: COLOURS.mint });
-    this.topicText = addCentredText(this, 348, '', 22, css(COLOURS.yellow));
+    this.topicText = addCentredText(this, 348, '', 22, COLOURS.yellow);
     this.speakSign = new Bubble(this, {
       x: SCREEN.width / 2, y: 435, width: 620, height: 90, textSize: 38, isHeading: true, fill: COLOURS.panel,
     });
