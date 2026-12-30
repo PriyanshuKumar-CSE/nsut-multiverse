@@ -73,7 +73,8 @@ describe('a whole Match Day', () => {
     const { day, seconds } = playWell(newMatchDay(1, true, dice(3)));
     expect([day.status, day.stage]).toEqual(['won', 1]);
     expect(score(day)).toBeGreaterThanOrEqual(600);
-    expect(seconds).toBeLessThan(60);
+    expect(seconds).toBeGreaterThan(20);
+    expect(seconds).toBeLessThan(40);
     expect(score(doNothing(newMatchDay(1, true, dice(3))))).toBe(0);
   });
 
@@ -88,6 +89,17 @@ describe('a whole Match Day', () => {
     expect(score({ ...best, extraRuns: 0, extraSaves: 0, trackPoints: 0 })).toBe(600);
     expect(score({ ...best, extraRuns: 3, extraSaves: 1, trackPoints: 500 })).toBe(600 + 30 + 50 + 100);
     expect(score({ ...best, status: 'lost' })).toBe(300);
+  });
+
+  it('says why the sport that was just played was lost', () => {
+    const reasonIn = (stage: 1 | 2 | 3, blockedShots: number) => {
+      const day = newMatchDay(stage, false, dice(5));
+      return doNothing({ ...day, blockedShots, now: day.now.sport === 'cricket' ? { ...day.now, blockedShots } : day.now }).reason;
+    };
+    expect(reasonIn(1, 3)).toContain('tail');
+    expect(reasonIn(1, 2)).toContain('0 runs');
+    expect(reasonIn(2, 3)).toContain('0 saves');
+    expect(reasonIn(3, 3)).toContain('coins');
   });
 
   it('gives the dog its Title from the third blocked shot', () => {
@@ -118,8 +130,10 @@ describe('hitting the ball', () => {
     [power.perfect, 6, 4],
     [power.good, 4, 0],
   ])('with power, %f s from perfect, is the exact edge between %i and %i runs', (edge, inside, outside) => {
-    expect(runsFor(edge + just, 1, true)).toBe(inside);
-    expect(runsFor(edge + over, 1, true)).toBe(outside);
+    for (const early of [-1, 1]) {
+      expect(runsFor(early * (edge + just), 1, true)).toBe(inside);
+      expect(runsFor(early * (edge + over), 1, true)).toBe(outside);
+    }
   });
 
   it('straight gives less, unless it is a yorker', () => {
@@ -130,6 +144,12 @@ describe('hitting the ball', () => {
   it('to the wrong side gives nothing', () => {
     expect(runsFor(0, -1)).toBe(0);
     expect(runsFor(0, 1, true, -1)).toBe(0);
+  });
+
+  it('counts from when the finger went down', () => {
+    const late = atBat({}, 0.12);
+    expect(swing(late, 1, false).shot!.runs).toBe(4);
+    expect(swing(late, 1, false, late.age - 0.12).shot!.runs).toBe(6);
   });
 
   it('only works while the ball is coming, and once', () => {
@@ -144,7 +164,10 @@ describe('hitting the ball', () => {
     const dog = swing(atBat({ chase: 1, blocked: -1 }), -1, false);
     expect(dog.shot).toMatchObject({ runs: 0, isBlocked: true });
     expect(dog.blockedShots).toBe(1);
-    expect(swing(atBat({ chase: 1, blocked: -1 }, WINDOWS.normal.late + 0.001), -1, false).blockedShots).toBe(0);
+    for (const isPower of [false, true]) {
+      expect(swing(atBat({ chase: 1, blocked: -1 }, normal.late + just), -1, isPower).blockedShots).toBe(1);
+      expect(swing(atBat({ chase: 1, blocked: -1 }, normal.late + over), -1, isPower).blockedShots).toBe(0);
+    }
   });
 
   it('is a dot ball for someone who waits', () => {
@@ -214,6 +237,15 @@ describe('penalties', () => {
     expect(dive(dived, -1).dive).toBe(1);
   });
 
+  it('can be saved until the ball is in the goal', () => {
+    const flying: Football = { ...newFootball(dice(1)), aim: 1, phase: 'live', age: KICK_AT + 0.65 - 0.001 };
+    expect(tickFootball(flying, 0.0005, dice(1)).phase).toBe('live');
+    expect(tickFootball(dive(flying, 1), 0.002, dice(1)).isSaved).toBe(true);
+    const scored = tickFootball(flying, 0.002, dice(1));
+    expect(scored).toMatchObject({ phase: 'after', isSaved: false });
+    expect(dive(scored, 1)).toBe(scored);
+  });
+
   it('are each faster than the last', () => {
     const flights = [0, 1, 2, 3, 4].map((shotsTaken) => flightOf({ shotsTaken }));
     expect(flights).toEqual([...flights].sort((a, b) => b - a));
@@ -262,6 +294,8 @@ describe('the lap', () => {
   it('uses energy to sprint, until there is none', () => {
     const tired = tickTrack(racing(), 3.4, { side: 0, isSprinting: true });
     expect(tired.energy).toBeLessThan(3);
+    const sprint = (energy: number) => tickTrack(racing({ energy }), FRAME, { side: 0, isSprinting: true }).isSprinting;
+    expect([sprint(1), sprint(1.01)]).toEqual([false, true]);
     expect(tickTrack(racing({ energy: 50 }), 1, RUNNING).energy).toBeCloseTo(59);
   });
 
@@ -271,6 +305,27 @@ describe('the lap', () => {
     expect(bumped.timeLeft).toBeCloseTo(LAP_TIME - 1.5 - FRAME);
     expect(bumped.streak).toBe(0);
     expect(tickTrack(bumped, FRAME, RUNNING).timeLeft).toBeCloseTo(LAP_TIME - 1.5 - 2 * FRAME);
+  });
+
+  it('reaches coins and stalls at exact distances', () => {
+    const still = racing({ lap: 1, lane: 40 });
+    const frozen = (props: Partial<Track>) => tickTrack({ ...still, ...props }, 1e-6, RUNNING);
+    const near = 0.001;
+    for (const [along, across, isTouched] of [[1.02 - near, 0, true], [1.02 + near, 0, false], [0, 1.14 - near, true], [0, 1.14 + near, false]] as const) {
+      expect(frozen({ allCoins: [{ lap: 1 + along / 40, lane: 40 + across, isTaken: false }] }).coins).toBe(isTouched ? 1 : 0);
+    }
+    for (const [along, across, isTouched] of [[0.7 - near, 0, true], [0.7 + near, 0, false], [0, 0.82 - near, true], [0, 0.82 + near, false]] as const) {
+      const home = 40 + across;
+      // It starts in the middle of its walk when sin(age * 2 + home) is 0.
+      const age = (Math.PI * 14 - home) / 2;
+      expect(frozen({ age, stalls: [{ lap: 1 + along / 40, lane: home, home, speed: 0, isPassed: false }] }).slowFor > 0).toBe(isTouched);
+    }
+  });
+
+  it('is slow for 0.72 seconds after a stall', () => {
+    const bumped = racing({ slowFor: 0.72, speed: 1.8 });
+    expect(tickTrack(bumped, 0.7, RUNNING).speed).toBeCloseTo(2, 1);
+    expect(tickTrack(bumped, 1.2, RUNNING).speed).toBeGreaterThan(9);
   });
 
   it('gives 10 points for a coin, and 50 for every fifth in a row', () => {

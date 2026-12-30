@@ -53,6 +53,8 @@ export class CricketView {
   readonly #timing: TimingBar;
   /** Where the ball was hit. */
   #hitAt: Place = HAND;
+  /** Milliseconds, without the pauses. */
+  #clock = 0;
 
   constructor(scene: Phaser.Scene, player: Phaser.GameObjects.Sprite, avatar: AvatarId) {
     this.#scene = scene;
@@ -86,10 +88,11 @@ export class CricketView {
     this.#all.destroy(true);
   }
 
-  draw(cricket: Cricket): void {
-    const { phase, age, chase, runs, ballsBowled } = cricket;
-    this.#score.show(`CHASE ${chase + 1} OF 3`, `${runs} / ${TARGETS[chase]}`, 'RUNS', Array.from({ length: BALLS }, (_, ball) => ball < ballsBowled), 'BALLS');
-    this.#timing.setVisible(phase !== 'card').show(cricket);
+  draw(cricket: Cricket, seconds: number, hasPower: boolean): void {
+    this.#clock += seconds * 1000;
+    const { phase, age, chase, chases, runs, ballsBowled } = cricket;
+    this.#score.show(`CHASE ${chase + 1} OF ${chases}`, `${runs} / ${TARGETS[chase]}`, 'RUNS', Array.from({ length: BALLS }, (_, ball) => ball < ballsBowled), 'BALLS');
+    this.#timing.setVisible(phase !== 'card').show(cricket, hasPower);
     this.#drawBowler(cricket);
     this.#drawBall(cricket);
     this.#drawBlockers(cricket);
@@ -99,7 +102,7 @@ export class CricketView {
     const lean = isSwinging ? (cricket.shot?.aim ?? 0) * 5 + 3 : 0;
     this.#player.setTexture(avatarFromBehind(this.#scene, this.#avatar, 'standing'));
     stand(this.#player, VIEW, BATTER, PICTURE_METRES).setAngle(lean);
-    const breath = Math.sin((phase === 'live' ? 0 : this.#scene.time.now) / 300) * 3;
+    const breath = Math.sin((phase === 'live' ? 0 : this.#clock) / 300) * 3;
     this.#bat
       .setPosition(x + HANDS.x * size, y - HANDS.y * size)
       .setScale((BAT.metres * size) / this.#bat.height)
@@ -154,7 +157,7 @@ export class CricketView {
     const isHere = blocked !== 0 && phase !== 'card';
     const hasBall = phase === 'after' && shot?.isBlocked === true && age > 0.4;
     const away = hasBall ? (age - 0.4) * 8 : 0;
-    const now = this.#scene.time.now;
+    const now = this.#clock;
     const trot = Math.floor(now / 110) % 2;
     this.#blockers.forEach((blocker, index) => {
       blocker.setVisible(false);
@@ -199,14 +202,14 @@ class TimingBar extends Phaser.GameObjects.Container {
     scene.add.existing(this);
   }
 
-  show(cricket: Cricket): void {
+  show(cricket: Cricket, hasPower: boolean): void {
     const { ball, phase } = cricket;
     this.#kind.setText(`${ball.kind}  ${ball.kmh} km/h`);
     this.#side.setText(SIDE_WORDS[ball.line]);
     const left = -BAR.width / 2;
     const bat = left + BAR.bat;
     const wide = (seconds: number) => Math.min(80, (BAR.bat * seconds) / ball.flight);
-    const [good, perfect] = [wide(WINDOWS.normal.good), wide(WINDOWS.normal.perfect)];
+    const [good, perfect] = [wide(WINDOWS[hasPower ? 'power' : 'normal'].good), wide(WINDOWS[hasPower ? 'power' : 'normal'].perfect)];
     const along = phase === 'ready' ? 0 : progress(cricket);
     this.#art
       .clear()

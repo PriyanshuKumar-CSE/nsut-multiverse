@@ -46,6 +46,8 @@ export interface Cricket {
   /** Seconds in this phase. */
   readonly age: number;
   readonly chase: 0 | 1 | 2;
+  /** How many chases there are. The demo has only two. */
+  readonly chases: 2 | 3;
   readonly runs: number;
   readonly ballsBowled: number;
   readonly over: readonly Kind[];
@@ -97,22 +99,24 @@ function nextBall(chase: 0 | 1 | 2, kind: Kind, random: Random): Pick<Cricket, '
   return { ball, blocked: either === ball.line ? (-either as Side) : either };
 }
 
-function newChase(chase: 0 | 1 | 2, random: Random, extraRuns: number, blockedShots: number): Cricket {
+function newChase(chase: 0 | 1 | 2, random: Random, { chases, extraRuns, blockedShots }: Pick<Cricket, 'chases' | 'extraRuns' | 'blockedShots'>): Cricket {
   const over = mixOver(chase, random);
   return {
-    sport: 'cricket', phase: 'card', age: 0, chase, runs: 0, ballsBowled: 0, over, ...nextBall(chase, over[0]!, random), extraRuns, blockedShots,
+    sport: 'cricket', phase: 'card', age: 0, chase, chases, runs: 0, ballsBowled: 0, over, ...nextBall(chase, over[0]!, random), extraRuns, blockedShots,
   };
 }
 
-export const newCricket = (random: Random): Cricket => newChase(0, random, 0, 0);
+export const newCricket = (random: Random, chases: 2 | 3 = 3): Cricket => newChase(0, random, { chases, extraRuns: 0, blockedShots: 0 });
 
 export const skipCard = (cricket: Cricket): Cricket => (cricket.phase === 'card' ? { ...cricket, phase: 'ready', age: 0 } : cricket);
 
 /** Seconds since the ball reached the bat. Less than 0 is before. */
 export const timing = ({ age, ball }: Cricket): number => age - RUN_UP - ball.flight;
 
-export function swing(cricket: Cricket, aim: Side, isPower: boolean): Cricket {
-  if (cricket.phase !== 'live') return cricket;
+/** `age` is when the player hit, if that was a little earlier. */
+export function swing(before: Cricket, aim: Side, isPower: boolean, age = before.age): Cricket {
+  if (before.phase !== 'live') return before;
+  const cricket = { ...before, age };
   const { ball, blocked, chase } = cricket;
   const offset = timing(cricket);
   const { sweetSpot, perfect, good, late } = WINDOWS[isPower ? 'power' : 'normal'];
@@ -121,7 +125,7 @@ export function swing(cricket: Cricket, aim: Side, isPower: boolean): Cricket {
   const shot = (runs: number, message: string, isBlocked = false) =>
     settle(cricket, { runs, aim, isPower, isBlocked, isLeft: false, message });
 
-  if (blocked !== 0 && aim === blocked && error < late) {
+  if (blocked !== 0 && aim === blocked && error < WINDOWS.normal.late) {
     return shot(0, chase === 1 ? 'Dog takes the ball. Again.' : 'Offside! Wrong sport.', true);
   }
   if (aim * ball.line < 0) return shot(0, 'Wrong side! Read the turn.');
@@ -148,7 +152,7 @@ const settle = (cricket: Cricket, shot: Shot): Cricket => ({
 
 export function tickCricket(before: Cricket, seconds: number, random: Random): Cricket {
   const cricket = { ...before, age: before.age + seconds };
-  const { phase, age, chase, runs, ballsBowled, over, extraRuns, blockedShots } = cricket;
+  const { phase, age, chase, chases, runs, ballsBowled, over, extraRuns, blockedShots } = cricket;
   switch (phase) {
     case 'card':
       return age >= (chase === 0 ? CARD_TIME.first : CARD_TIME.next) ? skipCard(cricket) : cricket;
@@ -162,8 +166,8 @@ export function tickCricket(before: Cricket, seconds: number, random: Random): C
       const target = TARGETS[chase];
       if (runs >= target) {
         const extra = extraRuns + runs - target;
-        if (chase === 2) return { ...cricket, extraRuns: extra, result: 'won' };
-        return newChase(chase === 0 ? 1 : 2, random, extra, blockedShots);
+        if (chase + 1 === chases) return { ...cricket, extraRuns: extra, result: 'won' };
+        return newChase(chase === 0 ? 1 : 2, random, { chases, extraRuns: extra, blockedShots });
       }
       if (ballsBowled === BALLS) return { ...cricket, result: 'lost' };
       return { ...cricket, phase: 'ready', age: 0, ...nextBall(chase, over[ballsBowled]!, random) };

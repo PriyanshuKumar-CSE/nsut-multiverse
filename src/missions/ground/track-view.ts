@@ -6,18 +6,18 @@ import { SCREEN } from '../../core/screen';
 import { addText } from '../../core/text';
 import { Camera, type Place } from './camera';
 import { PICTURE_METRES, avatarFromBehind, personPicture } from './people';
-import { GRASS, HUD_DEPTH, depthOf, horizonPicture, stand, thingPicture } from './scenery';
+import { HUD_DEPTH, depthOf, horizonPicture, stand, thingPicture } from './scenery';
 import { Tag } from './tag';
 import { COINS_NEEDED, LAP, STRETCH, TRACK, isOnGrass, type Track } from './track';
 
 const CAMERA = { behind: 5.2, up: 3.3, ahead: 6, lookAt: 0.6, angle: 54 } as const;
-const COLOUR = { track: 0xc9603f, dark: 0xb9553a, line: 0xfff0d8, edge: 0xe9dcc0 } as const;
+const COLOUR = { track: 0xc9603f, line: 0xfff0d8, edge: 0xe9dcc0 } as const;
 const LANES = [35, 37.24, 39.48, 41.72, 43.96] as const;
 /** Things further than this are too small to matter. */
 const FURTHEST = 75;
 const NEAREST = 0.9;
 const TREES = Array.from({ length: 46 }, (_, index) => ({ lap: (index * LAP) / 46, lane: 49 + ((index * 7) % 5) * 1.7 }));
-const MAP = { x: 72, y: 178, across: 44, down: 33 } as const;
+const MAP = { x: 72, y: 170, across: 44, down: 33 } as const;
 const LATE = 8;
 
 const onTrack = (lap: number, lane: number, y = 0): Place => ({ x: lane * Math.cos(lap), y, z: -STRETCH * lane * Math.sin(lap) });
@@ -50,6 +50,8 @@ export class TrackView {
   readonly #speedWords: Phaser.GameObjects.Text;
   readonly #time: Tag;
   readonly #grassTag: Tag;
+  /** Milliseconds, without the pauses. */
+  #clock = 0;
 
   constructor(scene: Phaser.Scene, player: Phaser.GameObjects.Sprite, avatar: AvatarId) {
     this.#scene = scene;
@@ -82,14 +84,11 @@ export class TrackView {
     ]);
   }
 
-  destroy(): void {
-    this.#all.destroy(true);
-  }
-
-  draw(track: Track): void {
+  draw(track: Track, seconds: number): void {
+    this.#clock += seconds * 1000;
     const camera = cameraFor(track);
     const { horizon } = camera;
-    // It turns with the runner. The far away picture is a little wider than a half circle.
+    // It turns with the runner. The picture is half of the way around, and then repeats.
     this.#sky.setY(horizon - this.#sky.height + 1).setTilePosition(camera.heading * (this.#sky.width / Math.PI) - SCREEN.width / 2, 0);
     this.#drawGround(track, camera);
 
@@ -97,7 +96,7 @@ export class TrackView {
     allCoins.forEach((coin, index) => {
       const image = this.#coins[index]!;
       this.#place(image, camera, coin.lap, coin.lane, 0.85, !coin.isTaken && Math.abs(coin.lap - lap) < 2);
-      image.setScale(image.scaleX * Math.max(0.15, Math.abs(Math.cos(this.#scene.time.now / 260 + index))), image.scaleY);
+      image.setScale(image.scaleX * Math.max(0.15, Math.abs(Math.cos(this.#clock / 260 + index))), image.scaleY);
     });
     stalls.forEach((stall, index) => this.#place(this.#stalls[index]!, camera, stall.lap, stall.lane, PICTURE_METRES, true));
     TREES.forEach((tree, index) => this.#place(this.#trees[index]!, camera, tree.lap, tree.lane, 5.6, true));
@@ -149,17 +148,15 @@ export class TrackView {
     const stripe = LAP / 72;
     for (let index = Math.floor((track.lap - 0.2) / stripe); index * stripe < track.lap + 0.7; index += 1) {
       if (index % 2 === 0) for (const [inside, outside] of [[28, TRACK.inside - 0.25], [TRACK.outside + 0.25, 52]] as const) {
-        const half = stripe / 4;
-        for (let part = 0; part < 4; part++) piece(0x8cc07a, index * stripe + part * half, index * stripe + (part + 1) * half + 0.0006, inside, outside, 0.55);
+        const quarter = stripe / 4;
+        for (let part = 0; part < 4; part++) piece(0x8cc07a, index * stripe + part * quarter, index * stripe + (part + 1) * quarter + 0.0006, inside, outside, 0.55);
       }
     }
     // The start line is also the finish line.
     for (let square = 0; square < 16; square++) {
       const width = (TRACK.outside - TRACK.inside) / 16;
       for (const row of [0, 1]) {
-        for (const lap of [0, LAP]) {
-          piece((square + row) % 2 ? 0x23323f : 0xffffff, lap + row * 0.012, lap + (row + 1) * 0.012, TRACK.inside + square * width, TRACK.inside + (square + 1) * width);
-        }
+        piece((square + row) % 2 ? 0x23323f : 0xffffff, row * 0.012, (row + 1) * 0.012, TRACK.inside + square * width, TRACK.inside + (square + 1) * width);
       }
     }
   }
@@ -173,12 +170,12 @@ export class TrackView {
   }
 
   #drawBoard(track: Track): void {
-    const { coins, points, timeLeft, energy, lap, lane, speed, allCoins, isSprinting } = track;
+    const { coins, points, timeLeft, energy, lap, lane, speed, allCoins, stalls, isSprinting } = track;
     this.#coinWords.setText(`${coins} / ${COINS_NEEDED} coins`).setColor(coins >= COINS_NEEDED ? '#7aeacd' : '#ffcb40');
     this.#pointWords.setText(`${points} points`);
     this.#lapWords.setText(`LAP ${Math.min(100, Math.floor((lap / LAP) * 100))}%`);
     this.#speedWords.setText(`${speed.toFixed(1)} m/s`);
-    this.#time.say(`${Math.ceil(timeLeft)} s`, timeLeft < LATE ? 0x9c2f1c : COLOURS.deep);
+    this.#time.say(`${timeLeft < LATE ? timeLeft.toFixed(1) : Math.ceil(timeLeft)} s`, timeLeft < LATE ? 0x9c2f1c : COLOURS.deep);
     this.#grassTag.say(track.phase === 'live' && isOnGrass(track) ? 'Off track  •  grass slows you' : undefined);
 
     const art = this.#board.clear();
@@ -187,13 +184,17 @@ export class TrackView {
     // The map: the long side of the oval lies flat.
     const spot = (at: number, from: number) => ({
       x: MAP.x + Math.sin(at) * MAP.across * (from / 40),
-      y: MAP.y - 24 + 16 + Math.cos(at) * MAP.down * (from / 40),
+      y: MAP.y + Math.cos(at) * MAP.down * (from / 40),
     });
-    art.lineStyle(11, 0xc9603f).strokeEllipse(MAP.x, MAP.y - 8, MAP.across * 2, MAP.down * 2, 48);
+    art.lineStyle(11, 0xc9603f).strokeEllipse(MAP.x, MAP.y, MAP.across * 2, MAP.down * 2, 48);
     for (const coin of allCoins) {
       if (coin.isTaken) continue;
       const { x, y } = spot(coin.lap, coin.lane);
       art.fillStyle(COLOURS.yellow).fillCircle(x, y, 1.6);
+    }
+    for (const stall of stalls) {
+      const { x, y } = spot(stall.lap, stall.lane);
+      art.fillStyle(COLOURS.sign).fillRect(x - 2.5, y - 2.5, 5, 5);
     }
     const start = spot(0, 40);
     art.fillStyle(0xffffff).fillRect(start.x - 1.5, start.y - 8, 3, 16);

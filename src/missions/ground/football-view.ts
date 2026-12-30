@@ -32,6 +32,8 @@ export class FootballView {
   readonly #advice: Tag;
   /** How far the dive has gone, from 0 to 1. */
   #dived = 0;
+  /** Seconds, without the pauses. */
+  #clock = 0;
 
   constructor(scene: Phaser.Scene, player: Phaser.GameObjects.Sprite, avatar: AvatarId) {
     this.#scene = scene;
@@ -85,6 +87,7 @@ export class FootballView {
 
   draw(football: Football, seconds: number): void {
     const { phase, age, saves, shotsTaken, aim, isHigh, dive, isSaved } = football;
+    this.#clock += seconds;
     const over = shotsTaken + (phase === 'after' ? 1 : 0);
     this.#score.show('PENALTIES', `${saves} / ${SAVES_NEEDED}`, 'SAVES', Array.from({ length: SHOTS }, (_, shot) => shot < over), 'SHOTS');
     this.#advice.say(this.#adviceFor(football), phase === 'live' && age >= KICK_AT && dive === undefined ? 0x9c2f1c : COLOURS.deep);
@@ -115,7 +118,7 @@ export class FootballView {
     const reach = Math.sin((this.#dived * Math.PI) / 2);
     const side = dive ?? 0;
     this.#player.setTexture(avatarFromBehind(this.#scene, this.#avatar, dive === undefined ? 'gloves' : 'dive'));
-    const sway = dive === undefined && phase !== 'card' ? Math.sin(this.#scene.time.now / 190) * 0.12 : 0;
+    const sway = dive === undefined && phase !== 'card' ? Math.sin(this.#clock * 5.3) * 0.12 : 0;
     const up = side === 0 ? (isHigh ? 0.5 : 0) : isHigh ? DIVE.high : DIVE.low;
     stand(this.#player, VIEW, { x: sway + side * DIVE.x * 0.55 * reach, y: up * reach, z: KEEPER_Z }, PICTURE_METRES).setAngle(side * DIVE.lean * reach);
   }

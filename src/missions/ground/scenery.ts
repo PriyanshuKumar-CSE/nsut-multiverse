@@ -11,7 +11,7 @@ const { width: WIDTH, height: HEIGHT } = SCREEN;
 const CREAM = css(COLOURS.cream);
 const YELLOW = css(COLOURS.yellow);
 
-export const GRASS = { light: '#79b36a', dark: '#6aa65f', far: '#8cc07a' } as const;
+export const GRASS = { dark: '#6aa65f', far: '#8cc07a' } as const;
 
 function paintSky(ink: Ink, width: number, horizon: number): void {
   box(ink, fade(ink, [0, 0], [0, horizon], '#7dbfc2', '#d9ecd8'), 0, 0, width, horizon + 2);

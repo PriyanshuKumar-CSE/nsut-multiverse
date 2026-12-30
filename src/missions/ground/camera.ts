@@ -50,12 +50,8 @@ export class Camera {
     return SCREEN.height / 2 - (this.#down.sin / this.#down.cos) * this.#zoom;
   }
 
-  /** Which way it looks, in full turns times 2π. */
+  /** Which way it looks. A full turn is 2π. */
   get heading(): number {
     return Math.atan2(this.#ahead.x, -this.#ahead.z);
-  }
-
-  get zoom(): number {
-    return this.#zoom;
   }
 }

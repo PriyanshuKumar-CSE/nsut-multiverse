@@ -451,7 +451,7 @@ DoodleNet doesn't know samosas, so **a triangle is a samosa**. A dash, or any ob
 - **Score:** 600 for winning, plus 10 per extra run (up to 100), 50 per extra save (up to 100) and 1 per 5 track points (up to 200). Losing gives 150 per finished stage.
 - **Card:** The Pitch Dog, "Fielder of the Year, four years running."
 - **Titles:** Ground Ka Raja (win), Lost to a Dog (3 or more shots blocked), It Was a No Ball (other losses).
-- **Demo stage:** 1
+- **Demo stage:** 1, with only the first two chases
 - **Also test:** a chase ends as soon as its target is reached, the side to hit is never blocked, and the exact limits of every sport.
 
 ---

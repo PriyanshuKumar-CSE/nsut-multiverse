@@ -29,7 +29,7 @@ function wordsFor({ now, isDemo }: { now: MatchDay['now']; isDemo: boolean }): W
   switch (now.sport) {
     case 'cricket':
       return {
-        kicker: `${stage(1)}  •  CHASE ${now.chase + 1} OF 3`,
+        kicker: `${stage(1)}  •  CHASE ${now.chase + 1} OF ${now.chases}`,
         title: now.chase === 0 ? 'CRICKET' : 'TARGET REACHED!',
         goal: `${now.chase === 0 ? 'Score' : 'Next target:'} ${TARGETS[now.chase]} runs in 6 balls. ${HINTS[now.chase]}`,
         keys: 'Keys: ← Space → to hit. Press Up first for a power shot.',

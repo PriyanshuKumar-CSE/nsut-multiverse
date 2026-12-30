@@ -40,16 +40,14 @@ const BETWEEN_STEERING = 165;
 
 type Hold = 'left' | 'right' | 'sprint';
 
-/** Buttons to hold down on the track: two to steer and one to sprint. The keys work too. */
+/** Buttons to hold down on the track: two to steer and one to sprint. The keys work too. They stay until the Mission ends. */
 export class TrackButtons {
-  readonly #scene: Phaser.Scene;
   readonly #buttons: Record<Hold, Button>;
   /** Which finger holds what. */
   readonly #fingers = new Map<number, Hold>();
   readonly #keys: Record<Hold, Phaser.Input.Keyboard.Key[]>;
 
   constructor(scene: Phaser.Scene) {
-    this.#scene = scene;
     const button = (hold: Hold, x: number, width: number, label: string) => {
       const made: Button = new Button(scene, { x, y: 486, width, height: 76, label, textSize: 22, isMain: hold === 'sprint', onPress: () => undefined }).setDepth(HUD_DEPTH);
       return made.on('pointerdown', (pointer: Phaser.Input.Pointer) => this.#fingers.set(pointer.id, hold));
@@ -77,10 +75,5 @@ export class TrackButtons {
       if (button.getData('held') !== now[hold]) button.setData('held', now[hold]).setSelected(now[hold]);
     }
     return { side: Number(now.right) - Number(now.left), isSprinting: now.sprint };
-  }
-
-  destroy(): void {
-    this.#scene.input.off('pointerup', this.#letGo).off('pointerupoutside', this.#letGo).off('pointermove', this.#slide);
-    for (const button of Object.values(this.#buttons)) button.destroy();
   }
 }

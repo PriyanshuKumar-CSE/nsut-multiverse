@@ -23,17 +23,18 @@ export interface MatchDay {
 
 export function newMatchDay(stage: Stage, oneStageOnly: boolean, random: () => number): MatchDay {
   return {
-    status: 'playing', stage, now: sportOf(stage, random), extraRuns: 0, blockedShots: 0, extraSaves: 0, trackPoints: 0, reason: '', oneStageOnly, random,
+    status: 'playing', stage, now: sportOf(stage, random, oneStageOnly), extraRuns: 0, blockedShots: 0, extraSaves: 0, trackPoints: 0, reason: '', oneStageOnly, random,
   };
 }
 
-const sportOf = (stage: Stage, random: () => number) => (stage === 1 ? newCricket(random) : stage === 2 ? newFootball(random) : newTrack());
+const sportOf = (stage: Stage, random: () => number, isShort = false) =>
+  (stage === 1 ? newCricket(random, isShort ? 2 : 3) : stage === 2 ? newFootball(random) : newTrack());
 
-/** Hits or dives to one side. A power shot is only for cricket. */
-export function play(day: MatchDay, side: Side, isPower = false): MatchDay {
+/** Hits or dives to one side. A power shot is only for cricket, and so is `age`: when the player hit, if that was a little earlier. */
+export function play(day: MatchDay, side: Side, isPower = false, age?: number): MatchDay {
   const { now } = day;
   if (day.status !== 'playing') return day;
-  if (now.sport === 'cricket') return { ...day, now: swing(now, side, isPower) };
+  if (now.sport === 'cricket') return { ...day, now: swing(now, side, isPower, age) };
   if (now.sport === 'football') return { ...day, now: dive(now, side) };
   return day;
 }
@@ -70,7 +71,7 @@ function afterSport(before: MatchDay, result: 'won' | 'lost'): MatchDay {
   };
   if (result === 'lost') return { ...day, status: 'lost', reason: whyLost(day) };
   if (day.stage === 3) return { ...day, status: 'won', reason: 'You won three sports in one day. Attendance is still 0%.' };
-  if (day.oneStageOnly) return { ...day, status: 'won', reason: 'Three chases, one bat, zero classes attended.' };
+  if (day.oneStageOnly) return { ...day, status: 'won', reason: 'Two chases, one bat, zero classes attended.' };
   const stage = day.stage === 1 ? 2 : 3;
   return { ...day, stage, now: sportOf(stage, day.random) };
 }
@@ -78,7 +79,7 @@ function afterSport(before: MatchDay, result: 'won' | 'lost'): MatchDay {
 const LOST_TO_DOG = 3;
 
 function whyLost({ now, blockedShots }: MatchDay): string {
-  if (blockedShots >= LOST_TO_DOG) return 'You kept hitting it to the opposition. One of them has a tail.';
+  if (now.sport === 'cricket' && blockedShots >= LOST_TO_DOG) return 'You kept hitting it to the opposition. One of them has a tail.';
   if (now.sport === 'cricket') return `${now.runs} runs. The NSUT batch group has the replay.`;
   if (now.sport === 'football') return `${now.saves} saves. The net made more friends than you did.`;
   return now.timeLeft > 0 ? 'You finished the lap, but forgot the coins.' : 'The groundsman locked up before you finished.';
