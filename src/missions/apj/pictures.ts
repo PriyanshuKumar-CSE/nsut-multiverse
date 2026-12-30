@@ -3,7 +3,7 @@
 // Whatever someone can stand behind is also a separate cut-out, so people can be drawn between them.
 
 import type Phaser from 'phaser';
-import { END_SEM_ROOM, LAB, VIVA_ROOM, heightAt, type Place, type Spot } from './building';
+import { END_SEM_ROOM, LAB, ROOMS, VIVA_ROOM, heightAt, type Place, type Spot } from './building';
 import { CORRIDOR_CUTOUTS, END_SEM_CUTOUTS, LAB_CUTOUTS, ROOM_CUTOUTS, VIVA_CUTOUTS, type Cutout } from './cutouts';
 import type { Role } from './watchers';
 
@@ -23,7 +23,7 @@ interface Picture {
 const CORRIDOR: Picture = { name: 'hall', cutouts: 'hall-front', spots: CORRIDOR_CUTOUTS, left: -1060, top: -400, scale: 270 / 8.3 };
 const ROOM = { left: -336, top: -302, scale: 270 / 8.64 } as const;
 
-export function pictureOf(place: Place): Picture {
+function findPicture(place: Place): Picture {
   if (place === undefined) return CORRIDOR;
   const name = `room-${place}`;
   if (place === LAB) return { ...ROOM, name, cutouts: 'room-10-front', spots: LAB_CUTOUTS };
@@ -31,6 +31,9 @@ export function pictureOf(place: Place): Picture {
   if (place === END_SEM_ROOM) return { name, cutouts: 'room-11-front', spots: END_SEM_CUTOUTS, left: -384, top: -340, scale: 270 / 10.44 };
   return { ...ROOM, name, cutouts: 'room-1-front', spots: ROOM_CUTOUTS }; // the same furniture in all of these
 }
+
+const PICTURES = new Map([undefined, ...ROOMS.map(({ id }) => id)].map((place) => [place, findPicture(place)]));
+export const pictureOf = (place: Place): Picture => PICTURES.get(place)!;
 
 /** Names start with the folder, so they can't clash with another Mission's. */
 export const texture = (name: string): string => `apj-${name}`;
@@ -61,7 +64,7 @@ export function cutOut(scene: Phaser.Scene, { cutouts, spots }: Picture): void {
 
 const TILT = { up: 18 / Math.hypot(18, 23), down: 23 / Math.hypot(18, 23) } as const;
 
-export const floorHeight = (place: Place, x: number): number => (place === undefined ? heightAt(x) : 0);
+const floorHeight = (place: Place, x: number): number => (place === undefined ? heightAt(x) : 0);
 
 /** Where a spot is on the picture. `up` is how far it is above the floor. */
 export function onPicture({ x, z }: Spot, place: Place, up = 0): { x: number; y: number } {

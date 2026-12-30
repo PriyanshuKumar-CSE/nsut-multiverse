@@ -144,7 +144,7 @@ const cctv = (age: number): Watcher => ({
   mood: 'patrolling',
 });
 
-// ---- Sight. Furniture and walls block it. The picture of the cone uses the same sums, so it never lies. ----
+// ---- Sight. Furniture and walls block it. The picture of the cone uses the same sums, so it never lies about what is in the way. ----
 
 /** How far someone at `from` can see this way before something is in front. `dx` and `dz` make a line of length 1. */
 export function sightLine(from: Spot, dx: number, dz: number, range: number, place: Place, blocks = furnitureIn(place)): number {
@@ -204,7 +204,8 @@ export function watch(
       delete memories[key];
       continue;
     }
-    // Once it has seen the player it keeps turning after them, so only furniture and distance help.
+    // Once it has seen the player it keeps turning after them, until it gives up. Leaving the cone isn't enough:
+    // only furniture, distance, a seat or a paper plane help.
     const looking = memory ? { ...watcher, angle: Math.atan2(watched.x - watcher.x, watched.z - watcher.z) } : watcher;
     if (!isHidden && canSee(looking, watched, watched.place)) {
       seenBy ??= watcher;

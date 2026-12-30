@@ -276,7 +276,7 @@ The numbers are starting points, so change them if your Mission is too easy, too
 | 3 | APJ 11 | The lights go out now and then, and nobody can see. Then run to the bus. |
 
 - **Clock:** one clock of 150 s runs through all three stages. The demo has 45 s and starts near APJ 7. The clock stops while the map or a lecturer's question is open.
-- **Building:** APJ 1 to 11 are joined by corridors, side passages and five staircases. The other seven rooms have chai, which gives 8 more seconds and a paper plane.
+- **Building:** APJ 1 to 11 are joined by corridors, side passages and five staircases. The other seven rooms have chai, which gives 8 more seconds and a paper plane. A room with a chit stays shut until its stage.
 - **Being seen:** guards, lecturers and CCTV have sight cones, which stop at furniture. The red bar fills while someone sees you.
 - **Hiding:** sit on an empty seat, or throw a plane so everyone but the CCTV looks away.
 - **Excuses:** a lecturer who catches you asks a question. A good answer works once in each room, and only below 60% doubt.

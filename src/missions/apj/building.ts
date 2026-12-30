@@ -225,11 +225,11 @@ function seatsOf(block: Block, index: number): Seat[] {
   }));
 }
 
+const SEATS = new Map([...FURNITURE].map(([place, blocks]) => [place, blocks.flatMap(seatsOf)]));
+
 /** The closest seat, even if someone is in it. */
 export function seatNear(at: Spot, place: Place): Seat | undefined {
-  const seats = furnitureIn(place)
-    .flatMap(seatsOf)
-    .filter((seat) => distance(at, seat) < SEAT_REACH);
+  const seats = SEATS.get(place)!.filter((seat) => distance(at, seat) < SEAT_REACH);
   return seats.reduce<Seat | undefined>((best, seat) => (best && distance(at, best) <= distance(at, seat) ? best : seat), undefined);
 }
 

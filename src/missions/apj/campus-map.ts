@@ -1,12 +1,12 @@
 import Phaser from 'phaser';
 import { Button } from '../../core/button';
 import { COLOURS } from '../../core/look';
-import { SCREEN } from '../../core/screen';
 import { addText } from '../../core/text';
 import { BUS_STOP, DOORS, PATHS, STAIRCASES, doorOf } from './building';
-import { chitsNeeded, isLater, type Heist } from './logic';
+import { chitsNeeded, isShut, type Heist } from './logic';
+import { makePanel } from './panel';
 
-const PANEL = { width: 760, height: 500 } as const;
+const PANEL = { left: 100, top: 20, width: 760, height: 500 } as const;
 const SCALE = 7.2;
 const LEFT = 330;
 const TOP = 112;
@@ -18,21 +18,14 @@ export class CampusMap extends Phaser.GameObjects.Container {
 
   constructor(scene: Phaser.Scene, onClose: () => void) {
     super(scene);
-    // Catches every touch, so nothing behind it moves.
-    const shade = scene.add.rectangle(0, 0, SCREEN.width, SCREEN.height, 0x08191c, 0.7).setOrigin(0).setInteractive();
     const art = scene.add.graphics();
-    art
-      .fillStyle(0x102728)
-      .fillRoundedRect((SCREEN.width - PANEL.width) / 2, (SCREEN.height - PANEL.height) / 2, PANEL.width, PANEL.height, 20)
-      .lineStyle(1, 0x99eed1, 0.3)
-      .strokeRoundedRect((SCREEN.width - PANEL.width) / 2, (SCREEN.height - PANEL.height) / 2, PANEL.width, PANEL.height, 20);
     art.fillStyle(0x375153);
     for (const { left, right, back, front } of PATHS) {
       const { x, y } = onMap(left, back);
       art.fillRect(x, y, (right - left) * SCALE, (front - back) * SCALE);
     }
     this.#marks = scene.add.container();
-    this.add([shade, art, addText(scene, 128, 32, 'APJ / WAYFINDING', { size: 15, colour: COLOURS.mint, spacing: 2 })]);
+    this.add([...makePanel(scene, PANEL.left, PANEL.top, PANEL.width, PANEL.height), art, addText(scene, 128, 32, 'APJ / WAYFINDING', { size: 15, colour: COLOURS.mint, spacing: 2 })]);
     for (const { rooms, z, width } of STAIRCASES) {
       const { x, y } = onMap(0, z);
       art.fillStyle(0x97b7ab, 0.35);
@@ -63,8 +56,9 @@ export class CampusMap extends Phaser.GameObjects.Container {
       const y = spot.y + (isFront ? -9 : 9);
       const isTaken = heist.chits.includes(room);
       const isChit = chitsNeeded(heist).includes(room);
-      const colour = isTaken ? COLOURS.mint : isChit ? COLOURS.yellow : 0xbac2ba;
-      const words = `${isTaken ? '✓ ' : 'APJ '}${room}${isChit && isLater(heist, room) ? ' later' : ''}`;
+      const isClosed = isShut(heist, room);
+      const colour = isTaken ? COLOURS.mint : isChit ? COLOURS.yellow : isClosed ? COLOURS.faded : 0xbac2ba;
+      const words = `${isTaken ? '✓ ' : 'APJ '}${room}${isClosed ? (isChit ? ' later' : ' shut') : ''}`;
       this.#marks.add(scene.add.rectangle(spot.x, y, words.length > 7 ? 88 : 62, 22, colour));
       this.#marks.add(addText(scene, spot.x, y, words, { size: 14, colour: COLOURS.deep }).setOrigin(0.5));
     }

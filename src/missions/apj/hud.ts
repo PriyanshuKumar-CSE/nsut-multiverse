@@ -84,8 +84,9 @@ export class Hud {
   draw(heist: Heist): void {
     this.#drawTop(heist);
     this.#drawMood(heist);
-    this.#drawButtons(heist);
-    this.#drawWords(heist);
+    const action = actionHere(heist);
+    this.#drawButtons(heist, action);
+    this.#drawWords(heist, action);
     this.#drawTags(heist);
     this.#glow.setVisible(heist.seenBy !== undefined);
   }
@@ -105,11 +106,10 @@ export class Hud {
     const { place, doubt, seat, seenBy, memories, decoyFor, excusedIn, age } = heist;
     this.#mood.setVisible(place !== undefined);
     if (place === undefined) return;
-    const isSearched = Object.values(memories).some(({ lostFor }) => lostFor > 0);
-    this.#stance.setText(
+        this.#stance.setText(
       seat ? 'BLENDING IN'
       : seenBy ? `${seenBy.toUpperCase()} SEES YOU`
-      : isSearched ? 'SEARCHING'
+      : isLookedFor(memories) ? 'SEARCHING'
       : decoyFor > 0 ? 'DISTRACTED'
       : isBlackout(place, age) ? 'BLACKOUT'
       : 'ON PATROL',
@@ -123,33 +123,30 @@ export class Hud {
     );
   }
 
-  #drawButtons(heist: Heist): void {
-    const action = actionHere(heist);
+  #drawButtons(heist: Heist, action?: Action): void {
     const seat = seatHere(heist);
     const isAboutSeat = action === undefined || action.kind === 'sit' || action.kind === 'stand';
     this.#sit.setVisible(seat !== undefined || heist.seat !== undefined).setAlpha(seat?.isTaken ? 0.6 : 1).setY(isAboutSeat ? 500 : 440);
-    setLabel(this.#sit, heist.seat ? 'Stand [F]' : seat?.isTaken ? 'Seat taken' : 'Sit [F]');
+    this.#sit.setLabel(heist.seat ? 'Stand [F]' : seat?.isTaken ? 'Seat taken' : 'Sit [F]');
     this.#act.setVisible(!(isAboutSeat && this.#sit.visible)).setAlpha(action ? 1 : 0.6);
-    setLabel(this.#act, action ? `${wordsFor(action)} [E]` : 'Interact [E]');
-    setLabel(this.#plane, heist.decoyFor > 0 ? `Plane ${heist.decoyFor.toFixed(1)} s` : `Plane ×${heist.planes} [Space]`);
+    this.#act.setLabel(action ? `${wordsFor(action, heist)} [E]` : 'Interact [E]');
+    this.#plane.setLabel(heist.decoyFor > 0 ? `Plane ${heist.decoyFor.toFixed(1)} s` : `Plane ×${heist.planes} [Space]`);
   }
 
-  #drawWords(heist: Heist): void {
+  #drawWords(heist: Heist, action?: Action): void {
     const { place, seat, seenBy, memories, messageFor, message } = heist;
-    const action = actionHere(heist);
     this.#hint.say(
       seat ? 'Hidden. Press F to stand'
-      : action ? wordsFor(action)
+      : action ? wordsFor(action, heist)
       : place === undefined ? 'Follow the yellow sign'
-      : nextStop(heist).label === 'WAY OUT' ? 'The way out is at the bottom'
+      : !itemHere(heist) ? 'The way out is at the bottom'
       : 'Press F at an empty chair to hide',
     );
-    const isSearched = Object.values(memories).some(({ lostFor }) => lostFor > 0);
     this.#chat.say(
       seenBy ? 'Spotted! Get out of the cone, sit down or throw a plane.'
       : messageFor > 0 ? message
       : seat ? 'Stay seated to cool off. The clock is still running.'
-      : isSearched ? 'Wait. They’re watching the last place they saw you.'
+      : isLookedFor(memories) ? 'They’re still looking for you. Stay behind the furniture or sit.'
       : place === undefined ? 'Stay out of the red cones. The passages join the rows.'
       : roomById(place).tip,
     );
@@ -168,7 +165,7 @@ export class Hud {
     const to = corner ?? spot;
     const { x, y } = this.#onScreen(heist, to, corner ? 0.7 : up);
     const [atX, atY] = [Phaser.Math.Clamp(x, 70, SCREEN.width - 70), Phaser.Math.Clamp(y, 100, 420)];
-    this.#goal.say(distance(heist, to) < 2 ? undefined : `${label} ${arrowTo(heist, to)}`).setPosition(atX, atY);
+    this.#goal.say(distance(heist, to) < 2 ? undefined : `${corner ? 'Route' : label} ${arrowTo(heist, to)}`).setPosition(atX, atY);
   }
 
   #onScreen({ place }: Heist, spot: Spot, up: number): { x: number; y: number } {
@@ -178,21 +175,16 @@ export class Hud {
   }
 }
 
-/** Buttons draw their words again each time, so only when they change. */
-const shown = new WeakMap<Button, string>();
-function setLabel(button: Button, label: string): void {
-  if (shown.get(button) === label) return;
-  shown.set(button, label);
-  button.setLabel(label);
-}
+/** Someone lost the player a moment ago. */
+const isLookedFor = (memories: Heist['memories']): boolean => Object.values(memories).some(({ lostFor }) => lostFor > 0);
 
-function wordsFor(action: Action): string {
+function wordsFor(action: Action, heist: Heist): string {
   switch (action.kind) {
     case 'enter': return `Enter APJ ${action.room}`;
     case 'leave': return 'Leave classroom';
     case 'chit': return 'Grab the chit';
     case 'chai': return 'Drink chai, +8 s';
-    case 'bus': return 'Catch the bus';
+    case 'bus': return nextChit(heist) ? 'Check the bus pass' : 'Catch the bus';
     case 'sit': return 'Sit down';
     case 'stand': return 'Stand up';
   }

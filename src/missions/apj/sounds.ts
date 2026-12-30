@@ -51,6 +51,9 @@ export class Sounds {
   good(): void {
     this.#play('triangle', 830, 930, 0.16, 0.08);
   }
+  question(): void {
+    this.#play('triangle', 172, 172, 0.26, 0.1);
+  }
   bad(): void {
     this.#play('triangle', 143, 120, 0.33, 0.1);
   }

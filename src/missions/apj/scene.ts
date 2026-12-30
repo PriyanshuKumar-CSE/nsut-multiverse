@@ -37,6 +37,7 @@ export class ApjScene extends MissionScene {
   private nextStep!: number;
   private nextBeat!: number;
   private nextAlert!: number;
+  private wasSeen!: boolean;
 
   preload(): void {
     loadPictures(this);
@@ -46,6 +47,7 @@ export class ApjScene extends MissionScene {
   create(): void {
     this.heist = newHeist(this.startStage, this.isDemo, Math.random);
     this.nextStep = this.nextBeat = this.nextAlert = 0;
+    this.wasSeen = false;
     this.sounds = new Sounds(this);
     this.cameras.main.setBackgroundColor(0x12242c);
 
@@ -104,8 +106,7 @@ export class ApjScene extends MissionScene {
   private act(): void {
     if (this.isBusy) return;
     const kind = actionHere(this.heist)?.kind;
-    if (kind === 'enter' || kind === 'leave') this.sounds.door();
-    else if (kind === 'chit' || kind === 'chai') this.sounds.paper();
+    if (kind === 'chit' || kind === 'chai') this.sounds.paper();
     else if (kind === 'sit' || kind === 'stand') this.sounds.seat();
     this.change(act(this.heist));
   }
@@ -146,7 +147,11 @@ export class ApjScene extends MissionScene {
       this.cameras.main.shake(180, 0.006);
     }
     if (next.stage !== before.stage) this.beginStage();
-    if (next.place !== before.place) this.look(Infinity);
+    if (next.excuse && !before.excuse) this.sounds.question();
+    if (next.place !== before.place) {
+      this.sounds.door();
+      this.look(Infinity);
+    }
     if (next.status !== 'playing') this.end();
   }
 
@@ -190,12 +195,16 @@ export class ApjScene extends MissionScene {
   }
 
   private playSounds(seconds: number): void {
-    const { alarm, isWalking, place, x, seenBy } = this.heist;
+    const { alarm, excuse, isWalking, place, x, seenBy } = this.heist;
+    if (excuse) return;
     this.nextStep -= seconds;
     this.nextBeat -= seconds;
     this.nextAlert -= seconds;
-    if (seenBy && this.nextAlert <= 0) this.sounds.spotted();
-    if (seenBy) this.nextAlert = 1.1; // only when it is new
+    if (seenBy && !this.wasSeen && this.nextAlert <= 0) {
+      this.sounds.spotted();
+      this.nextAlert = 1.1;
+    }
+    this.wasSeen = seenBy !== undefined;
     if (alarm > 0.12 && this.nextBeat <= 0) {
       this.sounds.heartbeat(alarm);
       this.nextBeat = 0.86 - 0.48 * alarm;

@@ -4,10 +4,10 @@ import {
   type Place, type Spot,
 } from './building';
 import {
-  CHAI_ROOMS, CHAI_TIME, DEMO_TIME_LIMIT, EXCUSE_TIME, LIVES, STAGE_CHITS, TIME_LIMIT, act, actionHere, answer, itemHere, lettersOf, newHeist,
-  nextChit, score, sitOrStand, throwPlane, tick, titleFor, type Heist,
+  CHAI_TIME, DEMO_TIME_LIMIT, EXCUSE_TIME, LIVES, STAGE_CHITS, TIME_LIMIT, act, actionHere, answer, itemHere, newHeist,
+  nextChit, score, sitOrStand, throwPlane, tick, titleFor, watchersNow, type Heist,
 } from './logic';
-import { canSee, isBlackout, watchersOf, type Watcher } from './watchers';
+import { canSee, isBlackout, type Watcher } from './watchers';
 
 const FRAME = 0.02;
 /** Always the same "random" numbers, so every test run is the same. */
@@ -15,7 +15,9 @@ const start = (stage: 1 | 2 | 3 = 1, isDemo = false) => newHeist(stage, isDemo, 
 const putAt = (heist: Heist, { x, z }: Spot, place: Place = heist.place): Heist => ({ ...heist, x, z, place });
 /** In the middle of a class with nothing to hide behind. */
 const inClass = (props: Partial<Heist> = {}): Heist => ({ ...start(), place: 1, x: 0, z: 4, safeFor: 0, ...props });
-const watchersNow = (heist: Heist) => watchersOf({ ...heist, isRush: !nextChit(heist) });
+const CHAI_ROOMS = ROOMS.filter(({ chit }) => !chit).map(({ id }) => id);
+const lettersOf = ({ chits }: Heist) => chits.map((room) => roomById(room).chit?.letter).join('');
+
 function wait(heist: Heist, seconds: number): Heist {
   for (let frame = 0; frame < Math.round(seconds / FRAME); frame++) heist = tick(heist, FRAME);
   return heist;
@@ -39,13 +41,13 @@ const near = (spots: Set<string>, to: Spot, reach: number) =>
     return Math.hypot(x - to.x, z - to.z) < reach;
   });
 
-/** Walks to each corner in turn, and throws a plane when it is about to be caught. */
+/** Walks to each corner in turn, and throws a plane when someone sees it. */
 function go(heist: Heist, ...corners: [x: number, z: number][]): Heist {
   for (const [x, z] of corners) {
     for (let frame = 0; Math.hypot(x - heist.x, z - heist.z) > 0.09; frame++) {
       if (frame > 900 || heist.status !== 'playing') throw new Error(`Stopped at ${heist.x}, ${heist.z} on the way to ${x}, ${z}: ${heist.reason}`);
       if (heist.excuse) heist = answer(heist, heist.excuse.good);
-      if (heist.alarm > 0.72) heist = throwPlane(heist);
+      if (heist.alarm > 0.2) heist = throwPlane(heist);
       const way = (from: number, to: number) => (Math.abs(to - from) > 0.06 ? Math.sign(to - from) : 0);
       heist = tick(heist, FRAME, { x: way(heist.x, x), z: way(heist.z, z) });
     }
@@ -53,16 +55,16 @@ function go(heist: Heist, ...corners: [x: number, z: number][]): Heist {
   return heist;
 }
 
+/** From the door to the chit along the side of the room, and out again. */
 function takeFrom(heist: Heist, room: number): Heist {
   heist = act(heist);
   expect(heist.place).toBe(room);
   const { x, z } = roomById(room).item;
-  const out = wayOutOf(room).z - 0.4;
-  if (room === 7) heist = act(go(heist, [0, 3], [-8, 3], [-8, z]));
-  else heist = act(go(heist, [0, z], [x, z]));
+  const front = room === 11 ? 8.8 : 6;
+  const side = Math.sign(x) * 8;
+  heist = act(go(heist, [0, front], [side, front], [side, z], [room === 11 ? 10.6 : side, z]));
   expect(heist.chits).toContain(room);
-  heist = room === 7 ? go(heist, [-8, 3], [0, 3], [0, out]) : go(heist, [0, z], [0, out]);
-  heist = act(heist);
+  heist = act(go(heist, [side, z], [side, front], [0, front]));
   expect(heist.place).toBeUndefined();
   return heist;
 }
@@ -111,25 +113,26 @@ describe('the building', () => {
 });
 
 describe('a whole run', () => {
-  it('can be won with everyone on patrol, going through all three stages', () => {
-    let heist = go(start(), [-19, 0], [-19, -4]);
-    heist = takeFrom(heist, 1);
+  /** All three stages with everyone on patrol, staying close to the walls. */
+  function wholeRun(waitFirst: number): Heist {
+    let heist = takeFrom(go(wait(start(), waitFirst), [-19.6, 0], [-19.6, -2.5]), 1);
     expect(heist.stage).toBe(1);
-    heist = go(heist, [-19, 0], [-7, 0], [-7, -2.8], [7, -2.8], [7, 0], [19, 0], [19, -4]);
-    heist = takeFrom(heist, 10);
+    heist = takeFrom(go(heist, [-19, -3.6], [17.2, -3.6]), 10);
     expect(heist.stage).toBe(2);
-    heist = go(heist, [19, 0], [12, 0], [12, 21], [19, 21], [19, 25]);
-    heist = takeFrom(heist, 7);
+    heist = takeFrom(go(heist, [17.2, -3.6], [17.2, 4.8], [14.8, 4.8], [14.8, 22.8], [18, 22.8], [18, 23.7]), 7);
     expect(heist.stage).toBe(3);
-    heist = go(heist, [19, 21], [12, 21], [12, 42], [36, 42], [36, 38]);
-    heist = takeFrom(heist, 11);
+    heist = takeFrom(go(heist, [17.2, 24.4], [17.2, 26], [14.8, 26], [14.8, 37.2], [34, 37.2]), 11);
     expect(lettersOf(heist)).toBe('BUNK');
-    heist = act(go(heist, [36, 42], [-24, 42]));
+    return act(go(heist, [36, 38.4], [-21.6, 38.4], [-21.6, 42], [-23, 42]));
+  }
+
+  it.each([0, 1, 2, 3, 4, 5])('is won by a perfect run that nobody catches, starting after %i seconds', (waitFirst) => {
+    const heist = wholeRun(waitFirst);
     expect(heist.status).toBe('won');
+    expect([heist.guardCatches, heist.classStrikes]).toEqual([0, 0]);
     expect(titleFor(heist)).toBe('won');
-    expect(score(heist)).toBeGreaterThan(700);
+    expect(score(heist)).toBeGreaterThan(900);
     expect(score(heist)).toBeLessThanOrEqual(1000);
-    expect(heist.timeLeft).toBeGreaterThan(20);
   });
 
   it('is lost by doing nothing', () => {
@@ -159,7 +162,7 @@ describe('the demo', () => {
   it('is stage 2 alone, and is won by leaving APJ 7 with the chit', () => {
     let heist = start(2, true);
     expect(heist.timeLeft).toBe(DEMO_TIME_LIMIT);
-    heist = go(heist, [12, 21], [19, 21], [19, 25]);
+    heist = go(heist, [14.8, 8], [14.8, 22.8], [18, 22.8], [18, 23.7]);
     heist = takeFrom(heist, 7);
     expect(heist.status).toBe('won');
     expect(heist.stage).toBe(2);
@@ -168,6 +171,13 @@ describe('the demo', () => {
 
   it('is lost by doing nothing', () => {
     expect(wait(start(2, true), DEMO_TIME_LIMIT + 1).status).toBe('lost');
+  });
+});
+
+describe('rooms of other stages', () => {
+  it('stay shut in the demo, because they have no chit', () => {
+    for (const room of [1, 10, 11]) expect(act(putAt(start(2, true), doorOf(room))).place).toBeUndefined();
+    expect(act(putAt(start(2, true), doorOf(8))).place).toBe(8);
   });
 });
 

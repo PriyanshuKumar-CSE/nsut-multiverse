@@ -1,10 +1,12 @@
 import Phaser from 'phaser';
-import { roomById, seatNear, type Place } from './building';
-import { itemHere, nextChit, type Heist } from './logic';
+import { COLOURS, FONTS, css } from '../../core/look';
+import { SCREEN } from '../../core/screen';
+import { END_SEM_ROOM, roomById, seatNear, type Place } from './building';
+import { DECOY_TIME, itemHere, watchersNow, type Heist } from './logic';
 import {
   FEET, cutOut, depthAt, itemFrame, onPicture, personFrame, pictureOf, pictureOfRole, sittingFrame, texture,
 } from './pictures';
-import { isBlackout, sightLine, watchersOf, type Watcher } from './watchers';
+import { isBlackout, sightLine, type Watcher } from './watchers';
 
 const FLOOR = { picture: 0, cones: 1, rings: 2 } as const;
 const CONE_PARTS = 40;
@@ -38,7 +40,7 @@ export class StageSet {
     this.player = scene.add.sprite(0, 0, texture('player')).setOrigin(FEET.x, FEET.y);
     this.#item = scene.add.image(0, 0, texture('items'));
     this.#plane = scene.add.image(0, 0, texture('items')).setDepth(200);
-    this.#dark = scene.add.rectangle(480, 270, 960, 540, 0x06121a, 0.5).setScrollFactor(0).setDepth(210);
+    this.#dark = scene.add.rectangle(0, 0, SCREEN.width, SCREEN.height, 0x06121a, 0.5).setOrigin(0).setScrollFactor(0).setDepth(210);
   }
 
   draw(heist: Heist, seconds: number): void {
@@ -86,7 +88,7 @@ export class StageSet {
   #drawWatchers(heist: Heist): void {
     const { place } = heist;
     this.#cones.clear();
-    for (const watcher of watchersOf({ ...heist, isRush: !nextChit(heist) })) {
+    for (const watcher of watchersNow(heist)) {
       const { body, mark } = this.#watchers.get(watcher.key) ?? this.#addWatcher(watcher);
       const { x, y } = onPicture(watcher, place);
       const isNear = this.#isOnScreen(x, y, watcher.range * pictureOf(place).scale);
@@ -107,7 +109,7 @@ export class StageSet {
   #addWatcher({ key, role }: Watcher) {
     const body = this.#scene.add.image(0, 0, pictureOfRole(role)).setOrigin(FEET.x, FEET.y);
     const mark = this.#scene.add
-      .text(0, 0, '!', { fontFamily: 'Archivo, Arial, sans-serif', fontSize: '26px', color: '#ffcb40', stroke: '#0b1f24', strokeThickness: 6 })
+      .text(0, 0, '!', { fontFamily: FONTS.body, fontSize: '26px', color: css(COLOURS.yellow), stroke: css(COLOURS.deep), strokeThickness: 6 })
       .setOrigin(0.5, 1)
       .setDepth(205);
     const added = { body, mark };
@@ -120,7 +122,7 @@ export class StageSet {
     return x > scrollX - reach && x < scrollX + width + reach && y > scrollY - reach && y < scrollY + height + reach;
   }
 
-  /** The very same lines as the rules use, so what looks safe is safe. */
+  /** Uses the same lines as the rules, so furniture hides the player exactly where it seems to. */
   #drawCone(watcher: Watcher, place: Place): void {
     const { role, mood, angle, arc, range } = watcher;
     this.#cones.fillStyle(role === 'CCTV' ? CAMERA_CONE : CONE[mood], 0.32);
@@ -165,7 +167,7 @@ export class StageSet {
   }
 
   #drawPlane({ decoyFor, thrownFrom, place }: Heist): void {
-    const flown = 3.25 - decoyFor;
+    const flown = DECOY_TIME - decoyFor;
     const isFlying = decoyFor > 0 && flown < 1.03;
     this.#plane.setVisible(isFlying);
     if (!isFlying) return;
@@ -178,6 +180,6 @@ export class StageSet {
 export function viewOf({ x, z, place }: Heist): { x: number; z: number; up: number } {
   const clamp = Phaser.Math.Clamp;
   if (place === undefined) return { x: clamp(x, -16.87, z > 32 ? 33.1 : 18.1), z: clamp(z, -0.36, 42.4), up: 1.18 };
-  const wide = place === 11 ? 4.8 : 2.4;
+  const wide = place === END_SEM_ROOM ? 4.8 : 2.4;
   return { x: clamp(x * 0.46, -wide, wide), z: clamp(z * 0.56, -4, 4), up: 1.18 };
 }

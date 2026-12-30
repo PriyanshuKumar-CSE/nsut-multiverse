@@ -3,8 +3,8 @@ import {
   BUS_STOP,
   DOORS,
   ENTRANCE,
+  LAB,
   NEAR_VIVA,
-  ROOMS,
   canStand,
   distance,
   doorOf,
@@ -17,7 +17,7 @@ import {
   type Spot,
 } from './building';
 import { excuseFor, type Excuse } from './excuses';
-import { watch, type Memory, type Role } from './watchers';
+import { watch, watchersOf, type Memory, type Role, type Watched, type Watcher } from './watchers';
 
 // The rules of "Chit Happens". No Phaser here, so they can be tested by themselves. All times are in seconds.
 
@@ -136,15 +136,14 @@ export const chitsNeeded = ({ oneStageOnly, stage }: Heist): readonly number[] =
 /** The next room with a chit, or nothing if they are all in the bag. */
 export const nextChit = (heist: Heist): number | undefined => chitsNeeded(heist).find((room) => !heist.chits.includes(room));
 
-/** A later stage's room stays shut until then. */
-export const isLater = ({ stage }: Heist, room: number): boolean =>
-  ([1, 2, 3] as const).some((other) => other > stage && STAGE_CHITS[other].includes(room));
+/** Rooms for other stages stay shut. A room that already gave its chit stays open. */
+export const isShut = (heist: Heist, room: number): boolean =>
+  roomById(room).chit !== undefined && !heist.chits.includes(room) && !STAGE_CHITS[heist.stage].includes(room);
 
 /** What is waiting in this room. */
-export function itemHere({ place, chits, chais, oneStageOnly, stage }: Heist): 'chit' | 'chai' | undefined {
+export function itemHere({ place, chits, chais }: Heist): 'chit' | 'chai' | undefined {
   if (place === undefined || chits.includes(place) || chais.includes(place)) return undefined;
-  if (!roomById(place).chit) return 'chai';
-  return oneStageOnly && !STAGE_CHITS[stage].includes(place) ? undefined : 'chit';
+  return roomById(place).chit ? 'chit' : 'chai';
 }
 
 /** The closest seat, or nothing if the player is already sitting. */
@@ -199,6 +198,12 @@ export function act(heist: Heist): Heist {
   }
 }
 
+/** With every chit in the bag, the guards look further. */
+const watchedIn = (heist: Heist): Watched => ({ ...heist, isRush: !nextChit(heist) });
+
+/** Everyone in this place who is looking for the player. */
+export const watchersNow = (heist: Heist): Watcher[] => watchersOf(watchedIn(heist));
+
 /** Playing, and nobody is waiting for an answer. */
 const isFree = ({ status, excuse }: Heist): boolean => status === 'playing' && !excuse;
 
@@ -208,7 +213,7 @@ const end = (heist: Heist, status: 'won' | 'lost', reason: string): Heist => ({ 
 const throughDoor = { memories: {}, delays: {}, seenBy: undefined, alarm: 0, decoyFor: 0, safeFor: SAFE.door, isWalking: false } as const;
 
 function enter(heist: Heist, room: number): Heist {
-  if (isLater(heist, room)) return say(heist, `APJ ${room} is full right now. Get the chit from APJ ${nextChit(heist)} first.`);
+  if (isShut(heist, room)) return say(heist, `APJ ${room} is full right now. Get the chit from APJ ${nextChit(heist)} first.`);
   return { ...say(heist, roomById(room).tip, 4), ...throughDoor, ...justInside(room), place: room, angle: Math.PI };
 }
 
@@ -258,7 +263,7 @@ export function throwPlane(heist: Heist): Heist {
   if (heist.planes === 0) return say(heist, 'Out of paper planes. Chits and chai give you more.');
   const isDaring = heist.seenBy && heist.place !== undefined;
   return {
-    ...say(heist, heist.place === 10 ? 'Professor distracted. CCTV has no sense of humour.' : '“Who threw that?” Move now!', 2.4),
+    ...say(heist, heist.place === LAB ? 'Professor distracted. CCTV has no sense of humour.' : '“Who threw that?” Move now!', 2.4),
     doubt: isDaring ? Math.min(100, heist.doubt + 12) : heist.doubt,
     memories: {},
     planes: heist.planes - 1,
@@ -320,7 +325,7 @@ function step(heist: Heist, seconds: number, direction: Spot): Heist {
   );
 
   const isHidden = walked.seat !== undefined || walked.safeFor > 0;
-  const { seenBy, memories, delays } = watch({ ...walked, isRush: !nextChit(walked) }, seconds, isHidden);
+  const { seenBy, memories, delays } = watch(watchedIn(walked), seconds, isHidden);
   const isInClass = walked.place !== undefined;
   const doubt = isInClass ? walked.doubt + seconds * doubtSpeed(walked, seenBy !== undefined) : walked.doubt;
   const alarm = walked.alarm + seconds * alarmSpeed(walked, seenBy !== undefined);
@@ -396,8 +401,3 @@ export function titleFor({ status, guardCatches, classStrikes }: Heist): 'won' |
   if (status === 'won') return 'won';
   return guardCatches >= LIVES || classStrikes >= LIVES ? 'caught' : 'lost';
 }
-
-/** The letters in the bag so far. */
-export const lettersOf = ({ chits }: Heist): string => chits.map((room) => roomById(room).chit?.letter ?? '').join('');
-
-export const CHAI_ROOMS = ROOMS.filter((room) => !room.chit).map(({ id }) => id);

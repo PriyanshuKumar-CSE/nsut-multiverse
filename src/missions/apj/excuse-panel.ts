@@ -4,6 +4,7 @@ import { COLOURS } from '../../core/look';
 import { SCREEN } from '../../core/screen';
 import { addText } from '../../core/text';
 import { EXCUSE_TIME, type Heist } from './logic';
+import { makePanel } from './panel';
 
 const PANEL = { left: 170, top: 50, width: 620, height: 440 } as const;
 const INSIDE = { left: PANEL.left + 34, width: PANEL.width - 68 } as const;
@@ -17,13 +18,6 @@ export class ExcusePanel extends Phaser.GameObjects.Container {
 
   constructor(scene: Phaser.Scene, onAnswer: (choice: number) => void) {
     super(scene);
-    const shade = scene.add.rectangle(0, 0, SCREEN.width, SCREEN.height, 0x08191c, 0.7).setOrigin(0).setInteractive();
-    const back = scene.add
-      .graphics()
-      .fillStyle(0x102728)
-      .fillRoundedRect(PANEL.left, PANEL.top, PANEL.width, PANEL.height, 20)
-      .lineStyle(1, 0x99eed1, 0.3)
-      .strokeRoundedRect(PANEL.left, PANEL.top, PANEL.width, PANEL.height, 20);
     this.#who = addText(scene, INSIDE.left, 72, '', { size: 15, colour: COLOURS.mint, spacing: 2 });
     this.#question = addText(scene, INSIDE.left, 158, '', { size: 21, wrap: INSIDE.width });
     this.#bar = scene.add.rectangle(INSIDE.left + 4, 268, INSIDE.width - 8, 8, COLOURS.yellow).setOrigin(0, 0.5);
@@ -40,8 +34,7 @@ export class ExcusePanel extends Phaser.GameObjects.Container {
         }),
     );
     this.add([
-      shade,
-      back,
+      ...makePanel(scene, PANEL.left, PANEL.top, PANEL.width, PANEL.height),
       this.#who,
       addText(scene, INSIDE.left, 96, '“You in yellow!”', { size: 42, colour: COLOURS.yellow, isHeading: true }),
       this.#question,
