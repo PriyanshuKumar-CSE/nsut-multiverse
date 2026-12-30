@@ -1,11 +1,12 @@
-/* Sits over the whole page, not just the game, so it stays usable on an upright phone. */
+/* Sits over the whole page, not just the game, so it stays usable on an upright phone.
+   The scene sets the colours and fonts from look.ts. */
 .choose-player {
   position: fixed;
   inset: 0;
   overflow-y: auto;
-  background: #160c2e;
-  color: #fff;
-  font: 16px monospace;
+  background: var(--deep);
+  color: var(--cream);
+  font: 16px var(--body);
   user-select: none;
 }
 
@@ -13,15 +14,16 @@
   box-sizing: border-box;
   max-width: 800px;
   margin: 0 auto;
-  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
-    max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  padding: max(16px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
+    max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
 }
 
 .choose-player h1 {
-  margin: 0 0 10px;
-  color: #ffd84d;
-  font-size: 26px;
-  text-align: center;
+  margin: 0 0 18px;
+  color: var(--yellow);
+  font: clamp(34px, 5.2vw, 66px) / 1 var(--heading);
+  transform: rotate(-3deg);
+  transform-origin: left;
 }
 
 .choose-player .fields {
@@ -31,7 +33,7 @@
 }
 
 .choose-player .fields label {
-  flex: 1 1 240px;
+  flex: 1 1 200px;
 }
 
 .choose-player input[type='text'],
@@ -42,27 +44,28 @@
   height: 48px;
   margin-top: 4px;
   padding: 0 12px;
-  border: 3px solid #5a35ad;
-  border-radius: 0;
-  background: #241545;
-  color: #fff;
-  font: 20px monospace;
+  border: 2px solid var(--panel);
+  border-radius: 12px;
+  background: var(--quiet);
+  color: var(--cream);
+  font: 20px var(--body);
   user-select: text;
 }
 
 .choose-player .note {
   min-height: 20px;
-  margin: 6px 0;
-  color: #b9add6;
+  margin: 8px 0;
+  color: var(--mint);
+  font-size: 15px;
 }
 
 .choose-player .note.problem {
-  color: #ff9bb0;
+  color: var(--coral);
 }
 
 .choose-player fieldset {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   margin: 0;
   padding: 0;
@@ -76,10 +79,12 @@
 
 .choose-player .avatar {
   position: relative;
-  padding: 8px 2px;
+  padding: 8px 2px 10px;
   border: 3px solid transparent;
-  background: #3b1f7a;
-  font-size: 12px;
+  border-radius: 14px;
+  background: var(--panel);
+  font-size: 13px;
+  line-height: 1.15;
   text-align: center;
   cursor: pointer;
 }
@@ -91,35 +96,104 @@
 
 .choose-player .avatar img {
   display: block;
-  width: 64px;
-  height: 88px;
+  width: 62px;
+  height: 86px;
   margin: 0 auto 4px;
-  image-rendering: pixelated;
 }
 
 .choose-player .avatar:has(:checked) {
-  border-color: #ffd84d;
+  border-color: var(--cream);
+  background: var(--yellow);
+  color: var(--deep);
 }
 
 .choose-player .buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
-  margin-top: 12px;
+  gap: 12px 16px;
+  margin-top: 18px;
 }
 
 .choose-player button {
-  flex: 1 1 240px;
-  height: 52px;
+  flex: 0 1 220px;
+  height: 56px;
   border: 0;
-  background: #5a35ad;
-  color: #fff;
-  font: 20px monospace;
+  border-radius: 12px;
+  background: var(--yellow);
+  box-shadow: 0 5px 0 var(--yellowEdge);
+  color: var(--deep);
+  font: 21px var(--body);
   cursor: pointer;
+}
+
+.choose-player button[type='button'] {
+  flex-basis: 140px;
+  background: var(--panel);
+  box-shadow: 0 5px 0 var(--panelEdge);
+  color: var(--cream);
 }
 
 .choose-player :is(input, select, button):focus-visible,
 .choose-player .avatar:has(:focus-visible) {
-  outline: 3px solid #7df9c9;
-  outline-offset: 1px;
+  outline: 3px solid var(--mint);
+  outline-offset: 2px;
+}
+
+/* With room beside the form, the campus and the chosen Avatar show there. */
+@media (min-width: 761px) and (orientation: landscape) {
+  .choose-player {
+    background: linear-gradient(90deg, var(--deep) 45%, transparent 72%);
+  }
+
+  .choose-player form {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    width: min(64%, 860px);
+    max-width: none;
+    min-height: 100%;
+    margin: 0;
+    padding-right: 0;
+    padding-left: max(24px, 5.6vw, env(safe-area-inset-left));
+  }
+
+  .choose-player fieldset {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+/* A phone held sideways: everything fits without scrolling. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .choose-player form {
+    padding-top: 8px;
+    padding-bottom: 12px;
+  }
+
+  .choose-player h1 {
+    margin-bottom: 8px;
+    font-size: 34px;
+  }
+
+  .choose-player .note {
+    margin: 4px 0;
+  }
+
+  .choose-player .avatar {
+    padding: 4px 0 6px;
+    font-size: 11px;
+  }
+
+  .choose-player .avatar img {
+    width: 46px;
+    height: 64px;
+    margin-bottom: 2px;
+  }
+
+  .choose-player .buttons {
+    margin-top: 10px;
+  }
+
+  .choose-player button {
+    height: 48px;
+  }
 }

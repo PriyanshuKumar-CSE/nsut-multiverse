@@ -1,4 +1,4 @@
-import { SCREEN } from '../src/core/screen';
+import { MAIN_BUTTON, PLAYER_BUTTON } from '../src/core/screen';
 import { expect, test } from './game-test';
 import { game, openGame, openGameAsNewPlayer, press, tap, waitFor } from './play';
 
@@ -68,7 +68,7 @@ for (const { held, width, height } of [
 
     test('a new player chooses who they are by touch', async ({ page }) => {
       await openGameAsNewPlayer(page);
-      await tap(page, { x: SCREEN.width / 2, y: 430 });
+      await tap(page, MAIN_BUTTON);
       await waitFor(page, 'choose-player');
 
       await page.getByLabel('Nickname').tap();
@@ -81,7 +81,7 @@ for (const { held, width, height } of [
       await expect(game(page)).toHaveAttribute('data-nickname', 'Chai King');
       await expect(game(page)).toHaveAttribute('data-avatar', 'athlete');
 
-      await tap(page, { x: SCREEN.width - 60, y: 94 });
+      await tap(page, PLAYER_BUTTON);
       await waitFor(page, 'choose-player');
     });
   });

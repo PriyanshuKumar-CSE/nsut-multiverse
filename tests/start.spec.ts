@@ -1,3 +1,4 @@
+import { test as plainTest } from '@playwright/test';
 import { SCREEN } from '../src/core/screen';
 import { expect, test } from './game-test';
 
@@ -22,3 +23,15 @@ for (const { name, width, height } of screens) {
     expect(box.width / box.height).toBeCloseTo(SCREEN.width / SCREEN.height, 1);
   });
 }
+
+// Not our own `test`, because the browser itself reports the missing files as errors.
+plainTest('the game still starts if its fonts cannot load', async ({ page }) => {
+  let blocked = 0;
+  await page.route('**/*.woff2', (route) => {
+    blocked += 1;
+    return route.abort();
+  });
+  await page.goto('./');
+  await expect(page.locator('#game')).toHaveAttribute('data-scene', 'title');
+  expect(blocked).toBe(2);
+});

@@ -1,13 +1,14 @@
 import Phaser from 'phaser';
+import { Button } from './button';
+import type { ButtonSpot } from './screen';
 
-export interface MenuItem {
+export interface MenuItem extends ButtonSpot {
   label: string;
-  x: number;
-  y: number;
+  /** The first button is the main one, unless you say otherwise. */
+  isMain?: boolean;
   onChoose: () => void;
 }
 
-const BUTTON = { width: 400, height: 56 } as const;
 /** A menu waits for a pause this long, so mashing a button in a Mission can't choose something. */
 const QUIET_MS = 400;
 
@@ -36,24 +37,13 @@ export function addMenu(scene: Phaser.Scene, items: MenuItem[]): void {
     items[index]?.onChoose();
   };
 
-  const buttons = items.map(({ label, x, y }, index) => {
-    const box = scene.add
-      .rectangle(x, y, BUTTON.width, BUTTON.height, 0x3b1f7a)
-      .setInteractive({ useHandCursor: true })
-      .on('pointerover', () => select(index))
-      .on('pointerdown', () => choose(index));
-    const text = scene.add
-      .text(x, y, '', { fontFamily: 'monospace', fontSize: '22px', color: '#ffffff' })
-      .setOrigin(0.5);
-    return { box, text, label };
-  });
+  const buttons = items.map(({ onChoose: _, ...item }, index) =>
+    new Button(scene, { isMain: index === 0, ...item, onPress: () => choose(index) }).on('pointerover', () => select(index)),
+  );
 
   function select(index: number): void {
     selected = Phaser.Math.Wrap(index, 0, buttons.length);
-    buttons.forEach(({ box, text, label }, i) => {
-      box.setStrokeStyle(i === selected ? 4 : 0, 0xffd84d);
-      text.setText(i === selected ? `> ${label} <` : label);
-    });
+    buttons.forEach((button, i) => button.setSelected(i === selected));
   }
   select(0);
 

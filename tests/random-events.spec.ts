@@ -17,8 +17,6 @@ async function startSample(page: Page, event: string): Promise<void> {
   });
   await press(page, 'Enter');
   await waitFor(page, 'how-to-play');
-  // From here only the test moves the clock, so a slow computer can't skip frames and stretch the times.
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 10_000);
   await press(page, 'Enter');
 }
 

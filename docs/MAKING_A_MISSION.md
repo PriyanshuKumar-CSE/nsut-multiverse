@@ -66,6 +66,29 @@ this.player.setVelocity(x * 200, y * 200);
 
 Make the player with `this.physics.add.sprite(...)`. Phaser's Arcade Physics is already switched on. The player can hold the thumbstick and press one of your buttons at the same time, as long as the button uses `setInteractive()`.
 
+**For the game's look,** you can use the same fonts, colours and buttons as the menus. This is optional: your Dimension can look however you like. Using them for scores, timers and buttons helps it feel like one game.
+
+```ts
+import { COLOURS } from '../../core/look';
+import { addText } from '../../core/text';
+import { Button } from '../../core/button';
+
+// in create()
+this.scoreText = addText(this, 20, 16, 'Samosas: 0', { size: 24, colour: COLOURS.yellow });
+addText(this, 20, 60, 'LUNCH RUSH', { size: 48, isHeading: true }); // big, heavy and slanted
+new Button(this, {
+  x: 840, y: 480, width: 180, height: 56,
+  label: 'Eat',
+  isMain: true, // yellow. Leave it out for a dark button
+  onPress: () => this.eat(),
+});
+```
+
+- `COLOURS` has `deep`, `panel`, `quiet`, `cream`, `faded`, `yellow`, `mint`, `coral` and `sign`. Its comments in `src/core/look.ts` say what each is for.
+- `addText` can also wrap long text (`wrap: 400`) or shrink it to fit (`fit: 200`). `addCentredText` centres a line across the screen.
+- For your own `this.add.text(...)`, use `fontFamily: FONTS.body` or `FONTS.heading`, also from `core/look`.
+- A `Button` works by mouse and touch. Add a key that does the same thing.
+
 **For art,** load files in `preload()` with a path like `assets/missions/canteen/samosa.png`. Don't start the path with `/`, or it will break on the live site. Start each name with your folder, such as `this.load.image('canteen-samosa', ...)`, so it can't clash with someone else's.
 
 **For sound,** load and play it as usual. The core stops all sound when you call `finish()`.

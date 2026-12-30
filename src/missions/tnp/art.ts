@@ -1,6 +1,7 @@
 // All the pictures. Your Mission doesn't need a file like this: you can load image files in preload() instead.
 // These are drawn in code, once each, at twice their size so they stay sharp.
 
+import { COLOURS, FONTS, css } from '../../core/look';
 import { makeInkPicture, type Ink } from '../../core/picture';
 import { SCREEN } from '../../core/screen';
 import type { Mood } from './questions';
@@ -13,6 +14,8 @@ export const ART_SCALE = 1 / SHARPNESS;
 
 const INK = '#2b1a10';
 const HR_SKIN = '#d99a6c';
+const BLAZER = css(COLOURS.sign);
+const LAPELS = '#1c6f8c';
 
 /** The people at the table. The first is the player. */
 const STUDENTS = [
@@ -77,42 +80,54 @@ function curve(ink: Ink, colour: string, thick: number, x1: number, y1: number, 
 
 function words(ink: Ink, colour: string, size: number, x: number, y: number, ...lines: string[]): void {
   ink.fillStyle = colour;
-  ink.font = `bold ${size}px monospace`;
+  ink.font = `${size}px ${FONTS.body}`;
   ink.textAlign = 'center';
   lines.forEach((line, index) => ink.fillText(line, x, y + index * size * 1.25));
 }
 
 function paintOffice(ink: Ink): void {
-  const wall = ink.createLinearGradient(0, 0, 0, 320);
-  wall.addColorStop(0, '#2d5a6b');
-  wall.addColorStop(1, '#3f7f86');
+  const [wood, darkWood] = ['#b9793f', '#7d4a25'];
+  const wall = ink.createLinearGradient(0, 0, 0, 270);
+  wall.addColorStop(0, '#f6dcae');
+  wall.addColorStop(1, '#e8b67c');
   ink.fillStyle = wall;
   ink.fillRect(0, 0, SCREEN.width, 320);
-  for (let x = 0; x < SCREEN.width; x += 80) box(ink, 'rgba(255,255,255,.04)', x, 0, 40, 320);
+  // Afternoon light, leaning in from the window.
+  for (let x = -200; x < SCREEN.width; x += 160) {
+    shape(ink, 'rgba(255,245,220,.22)', [x, 320], [x + 70, 320], [x + 190, 0], [x + 120, 0]);
+  }
+  box(ink, wood, 0, 238, SCREEN.width, 30);
 
   // A window with a view of a career.
-  box(ink, '#e9dfc9', 340, 66, 210, 134, 4);
-  box(ink, '#f7b267', 348, 74, 194, 118);
-  oval(ink, '#ffe08a', 500, 112, 40, 40);
-  for (const [x, height] of [[356, 60], [388, 88], [420, 48], [452, 74], [488, 40], [514, 66]] as const) {
-    box(ink, '#4a3f7a', x, 192 - height, 26, height);
-    for (let y = 198 - height; y < 184; y += 14) box(ink, '#ffd84d', x + 5, y, 5, 6);
+  box(ink, wood, 336, 62, 218, 142, 8);
+  const sky = ink.createLinearGradient(0, 72, 0, 194);
+  sky.addColorStop(0, '#7cc9dc');
+  sky.addColorStop(1, '#fbe3b0');
+  ink.fillStyle = sky;
+  ink.fillRect(346, 72, 198, 122);
+  oval(ink, '#fff3c4', 506, 104, 34, 34);
+  for (const [x, height] of [[352, 60], [384, 88], [418, 48], [454, 74], [490, 40], [514, 66]] as const) {
+    box(ink, '#4f8f9b', x, 194 - height, 28, height);
+    for (let y = 202 - height; y < 186; y += 14) {
+      for (const across of [5, 16]) box(ink, '#fff0bd', x + across, y, 6, 6, 1);
+    }
   }
-  box(ink, '#e9dfc9', 442, 70, 6, 126);
+  box(ink, wood, 441, 66, 7, 132);
 
-  box(ink, '#1d1238', 604, 72, 150, 96, 3);
-  words(ink, '#ffd84d', 13, 679, 98, 'TEAMWORK');
-  words(ink, '#ffffff', 11, 679, 122, 'Blaming others,', 'together.');
+  box(ink, darkWood, 598, 66, 164, 108, 8);
+  box(ink, css(COLOURS.sign), 604, 72, 152, 96, 5);
+  words(ink, css(COLOURS.yellow), 17, 680, 100, 'TEAMWORK');
+  words(ink, css(COLOURS.cream), 13, 680, 126, 'Blaming others,', 'together.');
 
-  box(ink, '#c99a4a', 26, 66, 74, 58, 2);
-  box(ink, '#fff8e6', 31, 71, 64, 48);
-  words(ink, INK, 9, 63, 88, 'BEST HR', '(given by', 'myself)');
+  box(ink, darkWood, 24, 62, 82, 66, 6);
+  box(ink, css(COLOURS.cream), 31, 69, 68, 52, 3);
+  words(ink, css(COLOURS.deep), 10, 65, 88, 'BEST HR', '(given by', 'myself)');
 }
 
 function paintDesk(ink: Ink): void {
-  box(ink, '#a8693a', 0, 0, SCREEN.width, 14);
-  box(ink, '#7a4726', 0, 14, SCREEN.width, 42);
-  for (let x = 30; x < SCREEN.width; x += 150) curve(ink, '#6a3b1e', 2, x, 34, x + 90, 32, 6);
+  box(ink, '#c98a4b', 0, 0, SCREEN.width, 14);
+  box(ink, '#8f5930', 0, 14, SCREEN.width, 42);
+  box(ink, 'rgba(0,0,0,.18)', 0, 14, SCREEN.width, 5);
 }
 
 interface Face {
@@ -136,15 +151,15 @@ const FACES: Record<HrFace, Face> = {
 
 // The card picture, card.svg, is a copy of the suspicious face.
 function paintHr(ink: Ink, face: Face): void {
-  // A purple blazer that has seen many budgets.
-  shape(ink, '#5b2f91', [22, 220], [34, 172], [84, 150], [136, 150], [186, 172], [198, 220]);
+  // A teal blazer that has seen many budgets.
+  shape(ink, BLAZER, [22, 220], [34, 172], [84, 150], [136, 150], [186, 172], [198, 220]);
   shape(ink, '#ffffff', [90, 150], [130, 150], [110, 206]);
-  shape(ink, '#7a45b8', [84, 149], [110, 210], [76, 184]);
-  shape(ink, '#7a45b8', [136, 149], [110, 210], [144, 184]);
+  shape(ink, LAPELS, [84, 149], [110, 210], [76, 184]);
+  shape(ink, LAPELS, [136, 149], [110, 210], [144, 184]);
   box(ink, '#c4855a', 95, 128, 30, 32, 8);
-  curve(ink, '#7df9c9', 4, 90, 154, 72, 204, 6);
+  curve(ink, css(COLOURS.mint), 4, 90, 154, 72, 204, 6);
   box(ink, '#ffffff', 58, 196, 28, 24, 3);
-  words(ink, '#5b2f91', 11, 72, 212, 'HR');
+  words(ink, BLAZER, 11, 72, 212, 'HR');
 
   // The bun holds all the company secrets.
   oval(ink, '#3a2030', 110, 22, 46, 38);

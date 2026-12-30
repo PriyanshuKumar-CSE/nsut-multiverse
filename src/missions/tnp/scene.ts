@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
+import { COLOURS } from '../../core/look';
 import { MissionScene, type Stage } from '../../core/mission';
 import { SCREEN } from '../../core/screen';
-import { addCentredText } from '../../core/text';
+import { addCentredText, addText } from '../../core/text';
 import { ART_SCALE, makeArt, type HrFace } from './art';
 import { Bubble } from './bubble';
 import {
@@ -30,13 +31,9 @@ const ROUNDS: Record<Stage, { name: string; hint: string }> = {
   3: { name: 'HR ROUND', hint: "Read the HR's mood, then pick the answer that suits it. Careful: moods change!" },
 };
 
-const PURPLE = 0x3b1f7a;
-const DARK = 0x1d1238;
-const GREEN = 0x1f8a5b;
-const RED = 0xb02a48;
-const YELLOW = 0xffd84d;
-const WHITE = 0xffffff;
-const MINT = 0x7df9c9;
+/** Behind cream text. */
+const RIGHT = 0x1a7560;
+const WRONG = 0xb23c22;
 
 /** People stand behind the desk, so their pictures end just below its top edge. */
 const DESK_TOP = 262;
@@ -61,6 +58,7 @@ export class TnpScene extends MissionScene {
   private timer!: Phaser.GameObjects.Rectangle;
   private hint!: Phaser.GameObjects.Text;
   private banner!: Bubble;
+  private bannerTitle!: Phaser.GameObjects.Text;
 
   // The question rounds.
   private hr!: Phaser.GameObjects.Image;
@@ -104,9 +102,7 @@ export class TnpScene extends MissionScene {
     ['ONE', 'TWO', 'THREE'].forEach((key, index) => {
       this.input.keyboard?.addKey(key).on('down', () => this.change(answer(this.interview, index)));
     });
-    this.answers.forEach(({ box }, index) => {
-      box.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.change(answer(this.interview, index)));
-    });
+    this.answers.forEach((bubble, index) => bubble.onPress(() => this.change(answer(this.interview, index))));
 
     // Tapping anywhere works, because the silences are short. The rules ignore it in other rounds.
     this.input.keyboard?.addKey('SPACE').on('down', () => this.change(speak(this.interview)));
@@ -163,11 +159,13 @@ export class TnpScene extends MissionScene {
     const { stage, phase, phaseMs, confidence } = this.interview;
     this.roundText.setText(`Round ${stage}: ${ROUNDS[stage].name}`);
     this.confidenceText.setText(`Confidence ${confidence}/${FULL_CONFIDENCE}`);
-    this.confidenceBoxes.forEach((box, index) => box.setFillStyle(MINT, index < confidence ? 1 : 0));
+    this.confidenceBoxes.forEach((box, index) => box.setFillStyle(COLOURS.mint, index < confidence ? 1 : 0));
 
     const timeLeft = 1 - phaseMs / phaseLimit(this.interview);
     this.timer.setVisible(phase === 'asking' || phase === 'talking').setScale(Math.max(0, timeLeft), 1);
-    this.banner.say(phase === 'intro' ? `${ROUNDS[stage].name}\n\n${ROUNDS[stage].hint}` : undefined);
+    const isIntro = phase === 'intro';
+    this.banner.say(isIntro ? `\n\n${ROUNDS[stage].hint}` : undefined);
+    this.bannerTitle.setVisible(isIntro).setText(ROUNDS[stage].name);
     this.hint.setText(this.hintText());
   }
 
@@ -209,9 +207,9 @@ export class TnpScene extends MissionScene {
 
     this.answers.forEach((bubble, index) => {
       bubble.say(isShown ? `${index + 1}. ${options[index]?.text}` : undefined);
-      if (phase !== 'reacting') bubble.paint(PURPLE);
-      else if (index === reply?.chosen) bubble.paint(reply.isGood ? GREEN : RED);
-      else bubble.paint(PURPLE, 0.35);
+      if (phase !== 'reacting') bubble.paint(COLOURS.panel);
+      else if (index === reply?.chosen) bubble.paint(reply.isGood ? RIGHT : WRONG);
+      else bubble.paint(COLOURS.panel, 0.35);
     });
   }
 
@@ -232,7 +230,7 @@ export class TnpScene extends MissionScene {
       .setText(`Topic: ${this.topic}\nPoints: ${this.interview.points} of ${POINTS_NEEDED}`);
     this.speakSign
       .say(isTalking ? (silent ? 'SILENCE! SPEAK NOW!' : 'Wait for silence...') : undefined)
-      .paint(silent ? GREEN : PURPLE);
+      .paint(silent ? RIGHT : COLOURS.panel);
   }
 
   /** What one of the others is shouting, if anything. */
@@ -264,7 +262,7 @@ export class TnpScene extends MissionScene {
     // Potato Mode needs to know who the player is.
     this.setPlayer(this.addPerson(PLAYER_X, 'tnp-student-0'));
     this.add.image(0, DESK_TOP, 'tnp-desk').setOrigin(0).setScale(ART_SCALE);
-    this.add.rectangle(0, PANEL_TOP, SCREEN.width, SCREEN.height - PANEL_TOP, DARK).setOrigin(0);
+    this.add.rectangle(0, PANEL_TOP, SCREEN.width, SCREEN.height - PANEL_TOP, COLOURS.deep).setOrigin(0);
   }
 
   private addPerson(x: number, picture: string): Phaser.GameObjects.Sprite {
@@ -272,39 +270,41 @@ export class TnpScene extends MissionScene {
   }
 
   private addQuestions(): void {
-    const speech = { fill: WHITE, textColour: '#1d1238' };
+    const speech = { fill: COLOURS.cream, textColour: COLOURS.deep };
     this.hrBubble = new Bubble(this, { x: 510, y: 145, width: 450, height: 130, textSize: 24, ...speech });
-    this.hrPlate = new Bubble(this, { x: 240, y: PLATE_Y, width: 460, height: 32, textSize: 18, fill: YELLOW, textColour: '#1d1238' });
+    this.hrPlate = new Bubble(this, { x: 240, y: PLATE_Y, width: 460, height: 32, textSize: 18, fill: COLOURS.yellow, textColour: COLOURS.deep });
     this.answers = [350, 404, 458].map(
-      (y) => new Bubble(this, { x: SCREEN.width / 2, y, width: 900, height: 48, textSize: 22, fill: PURPLE, textColour: '#ffffff' }),
+      (y) => new Bubble(this, { x: SCREEN.width / 2, y, width: 900, height: 48, textSize: 22, fill: COLOURS.panel }),
     );
   }
 
   private addDiscussion(): void {
-    const speech = { y: 78, height: 44, fill: WHITE, textColour: '#1d1238' };
+    const speech = { y: 78, height: 44, fill: COLOURS.cream, textColour: COLOURS.deep };
     this.speakerPlates = SPEAKER_X.map(
-      (x) => new Bubble(this, { x, y: PLATE_Y, width: 160, height: 28, textSize: 16, fill: YELLOW, textColour: '#1d1238' }),
+      (x) => new Bubble(this, { x, y: PLATE_Y, width: 160, height: 28, textSize: 16, fill: COLOURS.yellow, textColour: COLOURS.deep }),
     );
     this.speakerBubbles = SPEAKER_X.map((x) => new Bubble(this, { x, width: 172, textSize: 17, ...speech }));
-    this.playerBubble = new Bubble(this, { x: PLAYER_X - 5, width: 210, textSize: 16, ...speech, fill: MINT });
-    this.topicText = addCentredText(this, 348, '', 22, '#ffd84d');
+    this.playerBubble = new Bubble(this, { x: PLAYER_X - 5, width: 210, textSize: 16, ...speech, fill: COLOURS.mint });
+    this.topicText = addCentredText(this, 348, '', 22, COLOURS.yellow);
     this.speakSign = new Bubble(this, {
-      x: SCREEN.width / 2, y: 435, width: 620, height: 90, textSize: 32, fill: PURPLE, textColour: '#ffffff',
+      x: SCREEN.width / 2, y: 435, width: 620, height: 90, textSize: 38, isHeading: true, fill: COLOURS.panel,
     });
   }
 
   private addHeader(): void {
-    const style = { fontFamily: 'monospace', fontSize: '22px' };
-    this.add.rectangle(0, 0, SCREEN.width, 46, DARK).setOrigin(0);
-    this.roundText = this.add.text(20, 23, '', { ...style, color: '#ffd84d' }).setOrigin(0, 0.5);
-    this.confidenceText = this.add.text(830, 23, '', { ...style, color: '#ffffff' }).setOrigin(1, 0.5);
+    this.add.rectangle(0, 0, SCREEN.width, 46, COLOURS.deep).setOrigin(0);
+    this.roundText = addText(this, 16, 23, '', { size: 23, colour: COLOURS.yellow, isHeading: true }).setOrigin(0, 0.5);
+    this.confidenceText = addText(this, 832, 23, '', { size: 20 }).setOrigin(1, 0.5);
     this.confidenceBoxes = Array.from({ length: FULL_CONFIDENCE }, (_, index) =>
-      this.add.rectangle(858 + index * 34, 23, 26, 22, MINT).setStrokeStyle(3, WHITE),
+      this.add.rectangle(858 + index * 34, 23, 26, 22, COLOURS.mint).setStrokeStyle(3, COLOURS.cream),
     );
-    this.timer = this.add.rectangle(30, 314, 900, 8, YELLOW).setOrigin(0, 0.5);
+    this.timer = this.add.rectangle(30, 314, 900, 8, COLOURS.yellow).setOrigin(0, 0.5);
     this.hint = addCentredText(this, 511, '', 20);
     this.banner = new Bubble(this, {
-      x: SCREEN.width / 2, y: 420, width: 860, height: 170, textSize: 26, fill: PURPLE, textColour: '#ffffff',
+      x: SCREEN.width / 2, y: 420, width: 860, height: 170, textSize: 24, fill: COLOURS.panel,
     });
+    this.bannerTitle = addText(this, SCREEN.width / 2, 384, '', { size: 52, colour: COLOURS.yellow, isHeading: true })
+      .setOrigin(0.5)
+      .setAngle(-2);
   }
 }

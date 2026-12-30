@@ -6,6 +6,7 @@ import type { RandomEventData } from './random-event-scene';
 import { POTATO_MS, isDue, type Interruption, type PlannedEvent, type RandomEvent } from './random-events';
 import { SCREEN } from './screen';
 import { showing } from './showing';
+import { COLOURS, FONTS, css } from './look';
 import { addCentredText } from './text';
 
 const EVENT_SCENE = 'random-event';
@@ -99,8 +100,9 @@ export class RandomEventRunner {
 
   #startPotato(): void {
     const remove = this.#player?.active ? drawAsPotato(this.#player) : addCornerPotato(this.mission);
-    const notice = addCentredText(this.mission, SCREEN.height - 32, 'POTATO MODE!', 36, '#ffd84d')
-      .setStroke('#160c2e', 10)
+    const notice = addCentredText(this.mission, SCREEN.height - 32, 'POTATO MODE!', 36, COLOURS.yellow)
+      .setFontFamily(FONTS.heading)
+      .setStroke(css(COLOURS.deep), 10)
       .setScrollFactor(0)
       .setDepth(1000);
     this.#potato = { startedAt: this.#playedMs, remove, notice };

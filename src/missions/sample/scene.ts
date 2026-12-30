@@ -1,3 +1,4 @@
+import { COLOURS } from '../../core/look';
 import { MissionScene } from '../../core/mission';
 import { SCREEN } from '../../core/screen';
 import { addCentredText } from '../../core/text';
@@ -17,12 +18,12 @@ export class SampleScene extends MissionScene {
   create(): void {
     this.lecture = newLecture(this.startStage, this.isDemo);
 
-    this.stageText = addCentredText(this, 70, '', 32, '#ffd84d');
+    this.stageText = addCentredText(this, 70, '', 32, COLOURS.yellow);
     this.timeText = addCentredText(this, 120, '', 24);
     this.face = addCentredText(this, 260, '', 72);
-    this.add.rectangle(SCREEN.width / 2, 390, BAR_WIDTH + 12, 52).setStrokeStyle(4, 0xffffff);
+    this.add.rectangle(SCREEN.width / 2, 390, BAR_WIDTH + 12, 52).setStrokeStyle(4, COLOURS.cream);
     this.bar = this.add
-      .rectangle((SCREEN.width - BAR_WIDTH) / 2, 390, BAR_WIDTH, 40, 0x7df9c9)
+      .rectangle((SCREEN.width - BAR_WIDTH) / 2, 390, BAR_WIDTH, 40, COLOURS.mint)
       .setOrigin(0, 0.5);
     addCentredText(this, 470, 'Tap anywhere or press Space', 24);
 

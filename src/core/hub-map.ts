@@ -1,3 +1,4 @@
+import { HUB_BAR } from './screen';
 import { DIMENSIONS, type Dimension } from './dimensions';
 
 // Where everything is in the Hub. No Phaser here, so the map can be tested by itself.
@@ -37,6 +38,12 @@ const EXIT_BELOW_PORTAL = 60;
 
 /** In the middle of campus, just above where the player starts. */
 export const FINAL_PORTAL = { x: START.x, y: 345, reach: 48 } as const;
+/** Where its words go: low enough to stay clear of the labels at the top of the screen, and clear of the player at the start. */
+export const FINAL_PORTAL_SIGN = { name: { y: 253, height: 26 }, status: { y: 369, height: 20 } } as const;
+
+/** Words hide before they slide under the labels at the top of the screen, which would make both hard to read. */
+export const isClearOfTopBar = ({ y, height }: { y: number; height: number }, topOfScreen: number): boolean =>
+  y - height / 2 - topOfScreen >= HUB_BAR.bottom;
 
 /** `tall` is how high the building stands. It changes the picture, not the walls. */
 const BUILDING_AT: Readonly<Record<string, Point & { readonly tall: number }>> = {

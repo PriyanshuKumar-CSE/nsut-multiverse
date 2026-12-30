@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 220 220">
-  <path fill="#7df9c9" d="M0 0h220v220H0z"/>
+  <path fill="#7aeacd" d="M0 0h220v220H0z"/>
   <path fill="#5fdcb0" d="M110 110 0 40V0h30zm0 0L90 0h50zm0 0L220 0v50zm0 0 110 10v60zM110 110 0 100v60z"/>
-  <path fill="#5b2f91" d="m22 220 12-48 50-22h52l50 22 12 48z"/>
+  <path fill="#12506b" d="m22 220 12-48 50-22h52l50 22 12 48z"/>
   <path fill="#fff" d="M90 150h40l-20 56z"/>
-  <path fill="#7a45b8" d="m84 149 26 61-34-26zm52 0-26 61 34-26z"/>
+  <path fill="#1c6f8c" d="m84 149 26 61-34-26zm52 0-26 61 34-26z"/>
   <rect fill="#c4855a" x="95" y="128" width="30" height="32" rx="8"/>
   <ellipse fill="#3a2030" cx="110" cy="22" rx="23" ry="19"/>
   <ellipse fill="#3a2030" cx="110" cy="74" rx="62" ry="56"/>
