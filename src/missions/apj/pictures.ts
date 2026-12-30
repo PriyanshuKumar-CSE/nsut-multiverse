@@ -38,7 +38,7 @@ export const pictureOf = (place: Place): Picture => PICTURES.get(place)!;
 /** Names start with the folder, so they can't clash with another Mission's. */
 export const texture = (name: string): string => `apj-${name}`;
 
-const PEOPLE = ['player', 'guard', 'teacher', 'cctv'] as const;
+const PEOPLE = ['guard', 'teacher', 'cctv'] as const;
 const CELL = { frameWidth: 88, frameHeight: 84 } as const;
 /** Where the feet are in each frame. */
 export const FEET = { x: 40 / CELL.frameWidth, y: 60 / CELL.frameHeight } as const;
@@ -89,9 +89,6 @@ export function personFrame(angle: number, walk?: number): number {
   if (walk === undefined) return turn;
   return turn + TURNS * (1 + (Math.floor((walk / FULL_TURN) * STEPS) % STEPS));
 }
-
-/** Only the player sits down. A bench faces the camera, and a chair faces the board. `halfway` is on the way down. */
-export const sittingFrame = (isBench: boolean, halfway: boolean): number => TURNS * (1 + STEPS) + (isBench ? 0 : 2) + (halfway ? 0 : 1);
 
 const SWING = 9;
 /** `swing` goes from -1 to 1. */

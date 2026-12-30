@@ -36,7 +36,7 @@ export class ExcusePanel extends Phaser.GameObjects.Container {
     this.add([
       ...makePanel(scene, PANEL.left, PANEL.top, PANEL.width, PANEL.height),
       this.#who,
-      addText(scene, INSIDE.left, 96, '“You in yellow!”', { size: 42, colour: COLOURS.yellow, isHeading: true }),
+      addText(scene, INSIDE.left, 96, '“You there!”', { size: 42, colour: COLOURS.yellow, isHeading: true }),
       this.#question,
       addText(scene, INSIDE.left, 226, 'Pick a believable excuse. It works once in each room.', { size: 15, colour: COLOURS.faded }),
       this.#bar,

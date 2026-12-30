@@ -1,10 +1,13 @@
 import Phaser from 'phaser';
+import { AVATAR_ORIGIN, avatarPicture, walkingStep } from '../../core/avatar-art';
+import { currentPlayer } from '../../core/current-player';
 import { COLOURS, FONTS, css } from '../../core/look';
+import { DEFAULT_AVATAR, type AvatarId } from '../../core/player';
 import { SCREEN } from '../../core/screen';
 import { END_SEM_ROOM, roomById, seatNear, type Place } from './building';
 import { DECOY_TIME, itemHere, watchersNow, type Heist } from './logic';
 import {
-  FEET, cutOut, depthAt, itemFrame, onPicture, personFrame, pictureOf, pictureOfRole, sittingFrame, texture,
+  FEET, cutOut, depthAt, itemFrame, onPicture, personFrame, pictureOf, pictureOfRole, texture,
 } from './pictures';
 import { isBlackout, sightLine, type Watcher } from './watchers';
 
@@ -14,13 +17,16 @@ const CONE = { patrolling: 0xff481b, tracking: 0xff1d00, searching: 0xffb321 } a
 const CAMERA_CONE = 0x098aff;
 const RING = { free: 0x4cffe0, taken: 0xff6148, chit: 0xffcc23, chai: 0x02c58a } as const;
 /** Radians for each second, so the feet don't slide. */
-const PACE = { player: 13, watcher: 6 } as const;
-const SITTING_DOWN = 0.12;
+const WATCHER_PACE = 6;
+/** How far down the player goes on a chair, so its back hides their legs. */
+const SITTING = -0.15;
 
 /** Everything in the building: the place the player is in, the people, and what they can see. It only shows what the rules say. */
 export class StageSet {
   readonly player: Phaser.GameObjects.Sprite;
   readonly #scene: Phaser.Scene;
+  /** The player looks the same as in the Hub. */
+  readonly #avatar: AvatarId;
   readonly #cones: Phaser.GameObjects.Graphics;
   readonly #rings: Phaser.GameObjects.Graphics;
   readonly #item: Phaser.GameObjects.Image;
@@ -29,15 +35,15 @@ export class StageSet {
   readonly #dark: Phaser.GameObjects.Rectangle;
   #pictures: Phaser.GameObjects.Image[] = [];
   #shown?: { place: Place };
-  #walked = 0;
-  #satFor = 0;
+  #lastX = 0;
   #time = 0;
 
   constructor(scene: Phaser.Scene) {
     this.#scene = scene;
+    this.#avatar = currentPlayer.read()?.avatar ?? DEFAULT_AVATAR;
     this.#cones = scene.add.graphics().setDepth(FLOOR.cones);
     this.#rings = scene.add.graphics().setDepth(FLOOR.rings);
-    this.player = scene.add.sprite(0, 0, texture('player')).setOrigin(FEET.x, FEET.y);
+    this.player = scene.add.sprite(0, 0, avatarPicture(scene, this.#avatar)).setOrigin(AVATAR_ORIGIN.x, AVATAR_ORIGIN.y);
     this.#item = scene.add.image(0, 0, texture('items'));
     this.#plane = scene.add.image(0, 0, texture('items')).setDepth(200);
     this.#dark = scene.add.rectangle(0, 0, SCREEN.width, SCREEN.height, 0x06121a, 0.5).setOrigin(0).setScrollFactor(0).setDepth(210);
@@ -47,7 +53,7 @@ export class StageSet {
     const { place } = heist;
     this.#time += seconds;
     if (!this.#shown || this.#shown.place !== place) this.#changePlace(place);
-    this.#drawPlayer(heist, seconds);
+    this.#drawPlayer(heist);
     this.#drawWatchers(heist);
     this.#drawRings(heist);
     this.#drawPlane(heist);
@@ -76,13 +82,13 @@ export class StageSet {
     return pictureOf(place).scale / pictureOf(undefined).scale;
   }
 
-  #drawPlayer(heist: Heist, seconds: number): void {
-    const { place, seat, isWalking, angle } = heist;
-    this.#walked = isWalking ? this.#walked + seconds * PACE.player : 0;
-    this.#satFor = seat ? this.#satFor + seconds : 0;
-    const frame = seat ? sittingFrame(seat.isBench, this.#satFor < SITTING_DOWN) : personFrame(angle, isWalking ? this.#walked : undefined);
-    const { x, y } = onPicture(heist, place, seat && !seat.isBench ? -0.3 : 0);
-    this.player.setPosition(x, y).setScale(this.#size(place)).setDepth(depthAt(heist.z)).setFrame(frame);
+  #drawPlayer(heist: Heist): void {
+    const { place, seat, isWalking, x: atX, z } = heist;
+    const step = walkingStep(this.#time * 1000, isWalking);
+    const { x, y } = onPicture(heist, place, seat && !seat.isBench ? SITTING : 0);
+    this.player.setTexture(avatarPicture(this.#scene, this.#avatar, { step })).setPosition(x, y).setScale(this.#size(place)).setDepth(depthAt(z));
+    if (isWalking && Math.abs(atX - this.#lastX) > 0.001) this.player.setFlipX(atX < this.#lastX);
+    this.#lastX = atX;
   }
 
   #drawWatchers(heist: Heist): void {
@@ -100,7 +106,7 @@ export class StageSet {
         .setPosition(x, y)
         .setScale(this.#size(place))
         .setDepth(depthAt(watcher.z))
-        .setFrame(personFrame(isLookingAway ? Math.PI : watcher.angle, watcher.isMoving && !watcher.isOff ? heist.age * PACE.watcher : undefined));
+        .setFrame(personFrame(isLookingAway ? Math.PI : watcher.angle, watcher.isMoving && !watcher.isOff ? heist.age * WATCHER_PACE : undefined));
       mark.setPosition(x, onPicture(watcher, place, 2.3).y).setText(watcher.mood === 'tracking' ? '!' : '?');
       if (!watcher.isOff) this.#drawCone(watcher, place);
     }
