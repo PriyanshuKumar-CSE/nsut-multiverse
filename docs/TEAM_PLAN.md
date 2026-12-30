@@ -87,7 +87,7 @@ Fill in the names. If there are fewer owners than Missions, take them from the t
 | 6 | Blocks: Escape the Attendance Police | `blocks` | |
 | 7 | Society: The Deadline Is Tomorrow | `society` | |
 | 8 | Hostel: Maggi at 2 AM | `hostel` | |
-| 9 | Ground: One Last Over | `ground` | |
+| 9 | Ground: Match Day | `ground` | |
 
 ### Dates
 
@@ -432,27 +432,27 @@ DoodleNet doesn't know samosas, so **a triangle is a samosa**. A dash, or any ob
 - **Demo stage:** 2
 - **Also test:** the warden always gives at least 1 second of warning.
 
-### 5.9 Ground – One Last Over
+### 5.9 Ground – Match Day
 
-**Idea:** One over left, and everyone else is also using the ground.
+**Idea:** Win at cricket, football and running on the same day, on a ground everyone else is also using. Losing any sport ends the Mission. It is a remake of [NSUT Match Day](https://nsut-match-day.vercel.app/) in our own look, and the player is their Avatar.
 
-**Controls:** Space or tap to swing. Hold left/right, or tap that side of the pitch, to aim.
+**Controls:** left/right or A/D, and Space for the middle. Up makes the next hit a power shot. Enter closes a card. By touch, tap a side, swipe up for a power shot, and hold the buttons to steer and sprint.
 
-| Stage | Time | What happens |
+| Stage | Limit | What happens |
 |---|---|---|
-| 1 | 40 s | 6 balls. Score 8 runs. |
-| 2 | 40 s | 6 balls. Score 10. Dogs and joggers wander across and stop your shots. |
-| 3, boss | 45 s | 6 balls. Score 12. A football match invades, and the bowler mixes slow and fast balls. |
+| 1, cricket | 3 chases of 6 balls | Score 13, then 17, then 21 runs. In chase 2 a dog blocks one side, and in chase 3 a football match does. |
+| 2, football | 5 penalties | Be the goalkeeper. Save 3. Each shot is faster than the last, and you get one dive for each. |
+| 3, boss: track | 42 s | One lap, seen from behind the runner. Collect 15 coins. Sprinting uses energy. |
 
-- **Timing:** perfect gives 6, good gives 4, early or late gives 1, and a miss gives 0.
-- **Hitting an invader:** gives 0 runs and a funny reaction. Animals and people are never hurt; the ball just bounces off or gets carried away.
-- **Getting out:** you can't. Missing is enough punishment.
-- **Lose if:** you miss any stage's run target.
-- **Score:** 400 for winning, plus 20 per extra run, up to 1000.
+- **Cricket balls:** fast, off spin, leg spin, yorker, bouncer and swing. An arrow shows the side to hit, and a moving dot shows when.
+- **Timing:** within 0.055 s gives 6, within 0.155 s gives 4, within 0.21 s gives 1, and a miss gives 0. A power shot gives 6 within 0.069 s and 4 within 0.124 s, or nothing. Hitting straight when the arrow points to a side gives less.
+- **Hitting the blocked side:** gives 0 runs and a funny reaction. Animals and people are never hurt; the dog just takes the ball.
+- **Track:** a coin is 10 points, and every fifth in a row is 50. Grass slows you. A society's stall costs 1.5 s and ends the row.
+- **Score:** 600 for winning, plus 10 per extra run (up to 100), 50 per extra save (up to 100) and 1 per 5 track points (up to 200). Losing gives 150 per finished stage.
 - **Card:** The Pitch Dog, "Fielder of the Year, four years running."
 - **Titles:** Ground Ka Raja (win), Lost to a Dog (3 or more shots blocked), It Was a No Ball (other losses).
-- **Demo stage:** 3
-- **Also test:** a stage ends as soon as its target is reached, and at least one side is always clear to aim at.
+- **Demo stage:** 1, with only the first two chases
+- **Also test:** a chase ends as soon as its target is reached, the side to hit is never blocked, and the exact limits of every sport.
 
 ---
 
