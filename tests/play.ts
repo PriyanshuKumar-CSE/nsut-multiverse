@@ -19,16 +19,18 @@ export async function openGame(page: Page, address = './'): Promise<void> {
 
 /** Opens the game with a clock the test moves itself, so minutes of play take moments. */
 export async function openGameAsNewPlayer(page: Page, address = './'): Promise<void> {
-  await page.clock.install();
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(1000); // or it would also move by itself, and slow computers would get different results
   await page.goto(address);
   await waitFor(page, 'title');
 }
 
-export async function waitFor(page: Page, scene: string): Promise<void> {
-  await expect(async () => {
-    await page.clock.runFor(100);
-    await expect(game(page)).toHaveAttribute('data-scene', scene, { timeout: 100 });
-  }).toPass({ timeout: 8000 });
+/** Gives the page a little game time until this is the scene on screen. */
+export async function waitFor(page: Page, scene: string | RegExp): Promise<void> {
+  const isShown = (shown: string | null) => (typeof scene === 'string' ? shown === scene : scene.test(shown ?? ''));
+  const giveUp = Date.now() + 15_000;
+  while (!isShown(await game(page).getAttribute('data-scene')) && Date.now() < giveUp) await page.clock.runFor(100);
+  await expect(game(page)).toHaveAttribute('data-scene', scene);
   await page.clock.runFor(500); // menus wait for a quiet moment
 }
 

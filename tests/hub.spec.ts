@@ -6,11 +6,7 @@ import { drag, game, openGame, press, tap, waitFor } from './play';
 /** Waits for what is behind a Portal, and says whether its Mission is ready to play. */
 async function waitForDimension(page: Page, id: string): Promise<{ isReady: boolean }> {
   const screens = new RegExp(`^(under-construction:${id}|how-to-play)$`);
-  await expect(async () => {
-    await page.clock.runFor(100);
-    await expect(game(page)).toHaveAttribute('data-scene', screens, { timeout: 100 });
-  }).toPass({ timeout: 8000 });
-  await page.clock.runFor(500); // menus wait for a quiet moment
+  await waitFor(page, screens);
   return { isReady: (await game(page).getAttribute('data-scene')) === 'how-to-play' };
 }
 
