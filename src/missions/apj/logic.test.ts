@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { CROWD_SPOTS, Distances, ROOMS, canStand, doorAt, doorstep, roomById, walk, type Point } from './building';
+import { CROWD_SPOTS, Distances, MIDDLE, ROOMS, canStand, doorAt, doorstep, roomById, walk, type Point } from './building';
 import {
   ENTRANCE,
   INTRO_MS,
+  SEATED_MS,
   STAGE_MS,
   WRONG_DOOR_MS,
   newSearch,
@@ -141,8 +142,8 @@ describe('time', () => {
     expect(tick(start(), INTRO_MS - 1).timeLeft).toBe(STAGE_MS[1]);
   });
 
-  it('counts getting in at the very last moment as getting in', () => {
-    const lastMoment = tick({ ...searching(start(3)), lecturer: undefined }, STAGE_MS[3] - 1);
+  it.each([1, 2, 3] as const)('counts getting in at the very last moment of stage %i as getting in', (stage) => {
+    const lastMoment = tick({ ...searching(start(stage, { oneStageOnly: true })), lecturer: undefined }, STAGE_MS[stage] - 1);
     expect(tick(putAt(lastMoment, doorstep(lastMoment.room)), 1).status).toBe('won');
   });
 });
@@ -160,6 +161,24 @@ describe('a wrong door', () => {
     expect(stillThere.wrongDoors).toBe(1);
     const back = tick(putAt(tick(putAt(stillThere, ENTRANCE), 40), doorstep(wrong)), 40);
     expect(back.wrongDoors).toBe(2);
+  });
+
+  it.each([1, 2] as const)('is not the door the player just used, however long they wait after stage %i', (stage) => {
+    const seated = play(searching(start(stage)), { stopWhen: ({ phase }) => phase === 'seated' });
+    const waiting = tick(seated, SEATED_MS + INTRO_MS + 1000);
+    expect(waiting.stage).toBe(stage + 1);
+    expect(waiting.timeLeft).toBeLessThan(STAGE_MS[seated.stage === 1 ? 2 : 3]);
+    expect(waiting.timeLeft).toBeGreaterThan(STAGE_MS[seated.stage === 1 ? 2 : 3] - WRONG_DOOR_MS);
+    expect(waiting.wrongDoors).toBe(0);
+  });
+
+  it('can use up exactly the last 5 seconds', () => {
+    const at = (timeLeft: number) => {
+      const search = { ...searching(start()), timeLeft };
+      return tick(putAt(search, doorstep(wrongRoom(search))), 10).status;
+    };
+    expect(at(WRONG_DOOR_MS + 10)).toBe('lost');
+    expect(at(WRONG_DOOR_MS + 11)).toBe('playing');
   });
 
   it('can use up the last of the time', () => {
@@ -217,7 +236,7 @@ describe('stage 3', () => {
   it.each(SEEDS)('has one senior who always lies, and one who never does (game %i)', (seed) => {
     const isTrue = ({ room, seniors }: Search, who: 0 | 1) => {
       const { corridor, side } = seniors!.say[who];
-      return corridor === room.corridor && side === (room.x < 1340 ? 'left' : 'right');
+      return corridor === room.corridor && side === (room.x < MIDDLE ? 'left' : 'right');
     };
     const search = searching(start(3, { seed }));
     const { liar } = search.seniors!;
@@ -246,6 +265,10 @@ describe('stage 3', () => {
 
   it('leaves room beside the player for both seniors', () => {
     for (const room of ROOMS) expect(placesBeside(doorstep(room), [])).toHaveLength(2);
+    for (const seed of SEEDS) {
+      const { player, crowds } = start(3, { seed });
+      expect(placesBeside(player, crowds)).toHaveLength(2);
+    }
   });
 });
 

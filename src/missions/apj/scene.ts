@@ -8,8 +8,8 @@ import { addMovement } from '../../core/movement';
 import { DEFAULT_AVATAR, type AvatarId } from '../../core/player';
 import { PLAYER_BUTTON, SCREEN } from '../../core/screen';
 import { addText } from '../../core/text';
-import { CROWD_LOOKS, PERSON_ORIGIN, addBuilding, addFurniture, depthAt, insideOf, personPicture, type PersonName } from './art';
-import { CORRIDORS, CORRIDOR_HEIGHT, FURNITURE, WORLD, type Box, type Point } from './building';
+import { CROWD_LOOKS, GRASS, PERSON_ORIGIN, addBuilding, addFurniture, depthAt, personPicture, type PersonName } from './art';
+import { CORRIDORS, CORRIDOR_HEIGHT, FURNITURE, WORLD, insideOf, type Box, type Point } from './building';
 import { FloorPlan } from './floor-plan';
 import { Label } from './label';
 import {
@@ -33,11 +33,12 @@ const CORRIDOR_NAMES = ['Top corridor', 'Middle corridor', 'Bottom corridor'] as
 const CROWD_EXCUSES = ['Group selfie. Take 14.', 'Someone said free samosas.', 'Is this the ID card line?', 'Reel in progress.'] as const;
 const SEATED = ['You got in! Nobody looked up.', 'You got in! Attendance: done. Learning: no.'] as const;
 
-/** Everything on the glass, above the building and everyone in it. */
-const GLASS = { map: 5000, labels: 5010, banner: 5020 } as const;
+/** Everything on the glass, above the building and everyone in it. The thumbstick, at 1000, is over the map. */
+const GLASS = { map: 990, labels: 5010, banner: 5020 } as const;
 /** Names and speech, above people and furniture but under the thumbstick. */
 const SPEECH = 900;
 const HURRY_MS = 10_000;
+const NEWS_Y = { usual: 174, overMap: 516 } as const;
 
 /** What the camera looks at. It stays still in a corridor, so the signs on both sides fit on the screen, and only moves up or down in a passage. */
 function viewOf({ x, y }: Point): Point {
@@ -82,7 +83,7 @@ export class ApjScene extends MissionScene {
     this.avatar = currentPlayer.read()?.avatar ?? DEFAULT_AVATAR;
     this.others = [];
 
-    this.cameras.main.setBackgroundColor(0x4d8d5b).setBounds(0, 0, WORLD.width, WORLD.height);
+    this.cameras.main.setBackgroundColor(GRASS).setBounds(0, 0, WORLD.width, WORLD.height);
     addBuilding(this);
     for (const piece of FURNITURE) addFurniture(this, piece);
     this.addPeople();
@@ -198,7 +199,10 @@ export class ApjScene extends MissionScene {
   private beginStage(): void {
     const { stage, crowds, player, room } = this.search;
     this.stageStarted(stage);
-    for (const thing of this.others) thing.destroy();
+    for (const thing of this.others) {
+      this.tweens.killTweensOf(thing);
+      thing.destroy();
+    }
     this.others = crowds.flatMap((crowd, index) => this.addCrowd(crowd, index));
     if (this.search.seniors) {
       placesBeside(player, crowds).forEach((place, index) => {
@@ -266,7 +270,7 @@ export class ApjScene extends MissionScene {
     this.timeLabel = onGlass(new Label(this, { ...bar, x: 353, width: 102, size: 25 }));
     this.lecturerLabel = onGlass(new Label(this, { ...bar, x: 500, width: 176, size: 20, colour: COLOURS.coral }));
     this.seniorLabels = [245, 715].map((x) => onGlass(new Label(this, { x, y: 74, width: 462, height: 28, size: 17 })));
-    this.news = onGlass(new Label(this, { x: SCREEN.width / 2, y: 174, width: 560, height: 44, size: 22 }));
+    this.news = onGlass(new Label(this, { x: SCREEN.width / 2, y: NEWS_Y.usual, width: 560, height: 44, size: 22 }));
 
     new Button(this, { ...PLAYER_BUTTON, label: 'Map [M]', textSize: 19, onPress: () => this.showMap(!this.map.visible) })
       .setScrollFactor(0)
@@ -277,6 +281,7 @@ export class ApjScene extends MissionScene {
 
   private showMap(isOpen: boolean): void {
     this.map.setVisible(isOpen);
+    this.news.setY(isOpen ? NEWS_Y.overMap : NEWS_Y.usual); // never over the room numbers
   }
 
   private addBanner(): void {

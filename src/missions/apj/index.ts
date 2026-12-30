@@ -6,7 +6,7 @@ const apj: MissionInfo = {
   name: 'Which APJ?',
   status: 'playable',
   howToPlay:
-    'It is 8:59 and your class keeps moving. Walk to the right door with arrow keys, WASD or the thumbstick. Press M or Map to see the map.',
+    'Your class keeps moving, so walk to the right door with arrow keys, WASD or the thumbstick. Press M or Map to see where the rooms are.',
   demoStage: 2,
   card: {
     name: 'The Lost Fresher',

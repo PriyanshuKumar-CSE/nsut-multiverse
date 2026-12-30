@@ -12,7 +12,6 @@ import {
   ROOMS,
   STAIRS,
   WORLD,
-  doorstep,
   type Furniture,
   type Room,
 } from './building';
@@ -23,6 +22,7 @@ const WOOD = '#b0683d';
 const BRICK = '#8e4a2c';
 const DARK = '#27363a';
 const SHADE = 'rgba(40,40,30,.2)';
+export const GRASS = 0x4d8d5b;
 const LEAF = ['#8cc06c', '#336f4a'] as const;
 
 // ---- The building. It is too big for one picture on some phones, so it is cut into pieces. ----
@@ -49,7 +49,7 @@ export function addBuilding(scene: Phaser.Scene): void {
 }
 
 function paintGarden(ink: Ink): void {
-  box(ink, '#4d8d5b', 0, 0, WORLD.width, WORLD.height);
+  box(ink, css(GRASS), 0, 0, WORLD.width, WORLD.height);
   for (let index = 0; index < 700; index++) {
     // Spread about, but the same every time.
     const [x, y] = [(index * 397) % WORLD.width, (index * 251 + index * index * 7) % WORLD.height];
@@ -133,7 +133,7 @@ function paintTopWall(ink: Ink, top: number, right: number): void {
     box(ink, '#485b58', left, top - 5, end - left, 5);
     box(ink, 'rgba(60,40,20,.16)', left, top, end - left, 12);
   }
-  for (const x of [530, 690 - 10, 1000, 1250, 1340, 1430, 2060, 2170, 2500, 2660]) {
+  for (const x of [530, 680, 1000, 1250, 1340, 1430, 2060, 2170, 2500, 2660]) {
     const isInWall = wallParts(top, right).some(([left, end]) => x - 50 > left && x + 50 < end);
     if (isInWall) paintWindow(ink, x - 36, wallTop + 34);
   }
@@ -343,6 +343,3 @@ function paintPerson(ink: Ink, { shirt, trousers, skin, hair, extra }: Look): vo
     box(ink, css(COLOURS.cream), middle + 9.5, 42, 10, 4, 1);
   }
 }
-
-/** Just through the door, for the picture of the player going in. */
-export const insideOf = (room: Room) => ({ x: room.x, y: doorstep(room).y + (room.wall === 'top' ? -14 : 14) });

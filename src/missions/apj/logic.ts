@@ -1,8 +1,8 @@
-import { CROWD_SPOTS, Distances, ROOMS, canStand, doorAt, doorstep, walk, type Box, type Point, type Room } from './building';
+import type { Stage } from '../../core/mission';
+import { CROWD_SPOTS, Distances, MIDDLE, ROOMS, canStand, doorAt, doorstep, walk, type Box, type Point, type Room } from './building';
 
 // The rules of "Which APJ?". No Phaser here, so they can be tested by themselves.
 
-type Stage = 1 | 2 | 3;
 type Random = () => number;
 
 export const STAGE_MS: Record<Stage, number> = { 1: 40_000, 2: 45_000, 3: 45_000 };
@@ -10,10 +10,10 @@ export const INTRO_MS = 4500;
 /** How long the player sits in the class between stages. */
 export const SEATED_MS = 2200;
 export const WRONG_DOOR_MS = 5000;
-export const WALKING_SPEED = 180; // pixels in a second
-export const LECTURER_SPEED = 80;
+const WALKING_SPEED = 160; // pixels in a second
+const LECTURER_SPEED = 80;
 /** How long a message stays up. */
-export const MESSAGE_MS = 3500;
+const MESSAGE_MS = 3500;
 
 const WIN_POINTS = 400;
 const STAGE_POINTS = 200;
@@ -21,7 +21,7 @@ const ROOM_CHANGES: Record<Stage, number> = { 1: 0, 2: 1, 3: 2 };
 const CROWDS: Record<Stage, number> = { 1: 0, 2: 2, 3: 2 };
 /** A new room is about this far to walk. */
 const WALK: Record<Stage, { shortest: number; longest: number }> = {
-  1: { shortest: 2900, longest: 4400 },
+  1: { shortest: 2200, longest: 4400 },
   2: { shortest: 2200, longest: 4200 },
   3: { shortest: 2200, longest: 4000 },
 };
@@ -108,6 +108,7 @@ function startStage({ stage, player, wrongDoors, bonus, oneStageOnly, random }: 
     random,
     way,
     changeAt: way.from(player) / 2,
+    triedDoor: doorAt(player)?.id, // still at the door of the last class
   };
 }
 
@@ -159,7 +160,7 @@ function pickRoom({ stage, player, crowds, random, leaving, lecturer, timeLeft =
   return options.reduce((kindest, option) => (option.spareMs > kindest.spareMs ? option : kindest)).room;
 }
 
-const placeOf = ({ corridor, x }: Room): Directions => ({ corridor, side: x < 1340 ? 'left' : 'right' });
+const placeOf = ({ corridor, x }: Room): Directions => ({ corridor, side: x < MIDDLE ? 'left' : 'right' });
 
 function giveDirections(room: Room, liar: 0 | 1, random: Random): [Directions, Directions] {
   const truth = placeOf(room);

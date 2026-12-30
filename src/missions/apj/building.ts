@@ -12,7 +12,7 @@ export interface Box extends Point {
 
 export const WORLD = { width: 3200, height: 1980 } as const;
 /** The part of a person that bumps into things. */
-export const FEET = { width: 24, height: 20 } as const;
+const FEET = { width: 24, height: 20 } as const;
 
 const fromEdges = (left: number, top: number, right: number, bottom: number): Box => ({
   x: (left + right) / 2,
@@ -33,6 +33,8 @@ export const PASSAGES = [780, 1900] as const;
 export const PASSAGE_WIDTH = 160;
 /** Each corridor has stairs in the middle, split by a rail. */
 export const STAIRS = { left: 1200, right: 1480 } as const;
+/** Rooms are on the left or the right of this. */
+export const MIDDLE = (STAIRS.left + STAIRS.right) / 2;
 
 export const FLOORS: readonly Box[] = [
   ...CORRIDORS.map(({ top, right }) => fromEdges(CORRIDOR_LEFT, top, right, top + CORRIDOR_HEIGHT)),
@@ -72,6 +74,9 @@ export function roomById(id: number): Room {
   return room;
 }
 
+/** Just through the door, for the picture of the player going in. */
+export const insideOf = (room: Room): Point => ({ x: room.x, y: doorstep(room).y + (room.wall === 'top' ? -14 : 14) });
+
 const DOOR = { halfWidth: 38, reach: 24 } as const;
 
 /** Where someone stands to go in. */
@@ -80,7 +85,7 @@ export function doorstep({ x, corridor, wall }: Room): Point {
   return { x, y: wall === 'top' ? top + FEET.height / 2 : top + CORRIDOR_HEIGHT - FEET.height / 2 };
 }
 
-/** The room whose door this person is walking into, if any. */
+/** The room whose door this person is at, if any. */
 export function doorAt({ x, y }: Point): Room | undefined {
   return ROOMS.find((room) => Math.abs(x - room.x) <= DOOR.halfWidth && Math.abs(y - doorstep(room).y) <= DOOR.reach - FEET.height / 2);
 }
@@ -110,14 +115,14 @@ export const FURNITURE: readonly Furniture[] = CORRIDORS.flatMap(({ top, right }
   ];
 });
 
-export const RAILS: readonly Box[] = CORRIDORS.map(({ top }) =>
+const RAILS: readonly Box[] = CORRIDORS.map(({ top }) =>
   fromEdges(STAIRS.left, top + CORRIDOR_HEIGHT / 2 - 8, STAIRS.right, top + CORRIDOR_HEIGHT / 2 + 8),
 );
 
 /** Everywhere a crowd can fill the whole way across. */
 export const CROWD_SPOTS: readonly Box[] = [
   ...CORRIDORS.map(({ top }) => ({
-    x: (STAIRS.left + STAIRS.right) / 2,
+    x: MIDDLE,
     y: top + CORRIDOR_HEIGHT / 2,
     width: 110,
     height: CORRIDOR_HEIGHT,
