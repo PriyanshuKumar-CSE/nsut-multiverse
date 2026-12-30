@@ -1,13 +1,15 @@
 import Phaser from 'phaser';
+import { showCampusBehind, viewOfBuilding } from './campus-behind';
 import { DIMENSIONS } from './dimensions';
+import { COLOURS } from './look';
 import { addMenu } from './menu';
 import type { MissionInfo } from './mission';
 import type { FinishedMission } from './mission-rules';
 import { playMission } from './missions';
 import { formatAura, formatAuraChange, type Reward } from './progress';
-import { MENU_COLUMNS } from './screen';
+import { LEFT, MAIN_BUTTON, OTHER_BUTTON } from './screen';
 import { showing } from './showing';
-import { addCentredText } from './text';
+import { Pill, addHeading, addKicker, addText } from './text';
 
 interface ResultData {
   mission: MissionInfo;
@@ -22,30 +24,26 @@ export class ResultScene extends Phaser.Scene {
 
   create({ mission, result, earned }: ResultData): void {
     const won = result.outcome === 'win';
-    addCentredText(this, 80, won ? 'MISSION PASSED' : 'MISSION FAILED', 48, won ? '#7df9c9' : '#ff7a8a');
-    addCentredText(this, 150, `${earned.isNewTitle ? 'New Title' : 'Title'}: ${result.title}`, 30, '#ffd84d');
-    addCentredText(this, 220, result.reason, 24);
-    addCentredText(this, 290, `Score: ${result.score} / 1000`, 26);
-    addCentredText(
-      this,
-      335,
-      `Aura ${formatAuraChange(earned.auraChange)} (now ${formatAura(earned.progress.aura)})`,
-      30,
-      won ? '#7df9c9' : '#ff7a8a',
-    );
+    const mood = won ? COLOURS.mint : COLOURS.coral;
+    showCampusBehind(this, { ...viewOfBuilding(mission.id), shade: 'left' });
+
+    addKicker(this, 32, mission.name.toUpperCase());
+    addHeading(this, 62, won ? 'PASSED' : 'FAILED', { size: 98, colour: mood });
+    addKicker(this, 196, earned.isNewTitle ? 'NEW TITLE' : 'TITLE');
+    addText(this, LEFT, 216, result.title, { size: 32, colour: COLOURS.yellow, isHeading: true, fit: 500 });
+    addText(this, LEFT, 264, result.reason, { size: 19, wrap: 460 }).setLineSpacing(2);
+
+    const score = new Pill(this, LEFT, 340, `Score ${result.score} / 1000`);
+    const aura = `Aura ${formatAuraChange(earned.auraChange)}  (now ${formatAura(earned.progress.aura)})`;
+    new Pill(this, score.nextX, 340, aura, { colour: mood });
     // The sample isn't a Dimension, so it has no place in the collection.
     if (earned.isNewCard && DIMENSIONS.some(({ id }) => id === mission.id)) {
-      addCentredText(this, 385, `New Character Card: ${mission.card.name}`, 26, '#ffd84d');
+      new Pill(this, LEFT, 388, `New Character Card: ${mission.card.name}`, { colour: COLOURS.yellow });
     }
 
     addMenu(this, [
-      { label: 'Retry', x: MENU_COLUMNS.left, y: 460, onChoose: () => playMission(this, mission) },
-      {
-        label: 'Leave',
-        x: MENU_COLUMNS.right,
-        y: 460,
-        onChoose: () => this.scene.start('hub', { from: mission.id }),
-      },
+      { ...MAIN_BUTTON, label: 'Retry', onChoose: () => playMission(this, mission) },
+      { ...OTHER_BUTTON, label: 'Leave', onChoose: () => this.scene.start('hub', { from: mission.id }) },
     ]);
     showing(this, { scene: 'result', outcome: result.outcome, aura: String(earned.progress.aura) });
   }

@@ -1,13 +1,13 @@
 import type { Page } from '@playwright/test';
-import { MENU_COLUMNS, SCREEN } from '../src/core/screen';
+import { MAIN_BUTTON, OTHER_BUTTON, SCREEN } from '../src/core/screen';
 import { expect, test } from './game-test';
 import { game, openGame, press, tap, waitFor } from './play';
 
-const RETRY = { x: MENU_COLUMNS.left, y: 460 };
-const LEAVE = { x: MENU_COLUMNS.right, y: 460 };
-const PLAY = { x: SCREEN.width / 2, y: 430 };
+const RETRY = MAIN_BUTTON;
+const LEAVE = OTHER_BUTTON;
+const PLAY = MAIN_BUTTON;
 const ANYWHERE = { x: SCREEN.width / 2, y: 300 };
-const START = { x: SCREEN.width / 2, y: 400 };
+const START = MAIN_BUTTON;
 
 test.beforeEach(async ({ page }) => {
   await openGame(page, './?mission=sample&event=none');

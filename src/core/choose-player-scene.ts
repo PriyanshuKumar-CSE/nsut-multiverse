@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
-import { avatarPicture } from './avatar-art';
+import { AVATAR_ORIGIN, avatarPicture } from './avatar-art';
+import { showCampusBehind } from './campus-behind';
 import './choose-player.css';
 import { currentPlayer } from './current-player';
+import { COLOURS, FONTS, css } from './look';
 import { AVATARS, BRANCHES, DEFAULT_AVATAR, NICKNAME_LENGTH, isAvatarId, isBranch, nicknameProblem, tidyNickname } from './player';
 import { showing } from './showing';
 
@@ -10,6 +12,9 @@ interface ChoosePlayerData {
   at?: { x: number; y: number };
 }
 
+/** Where the chosen Avatar stands, beside the form. */
+const SPOT = { x: 795, feet: 480 } as const;
+
 /** Choosing a nickname, Avatar and branch. It is a web form because phones only open their keyboard for one. */
 export class ChoosePlayerScene extends Phaser.Scene {
   constructor() {
@@ -17,8 +22,12 @@ export class ChoosePlayerScene extends Phaser.Scene {
   }
 
   create({ at }: ChoosePlayerData): void {
+    showCampusBehind(this, { at: { x: 960, y: 375 }, on: { x: 780, y: 270 }, zoom: 1.9 });
+
     const page = document.createElement('div');
     page.className = 'choose-player';
+    for (const [name, colour] of Object.entries(COLOURS)) page.style.setProperty(`--${name}`, css(colour));
+    for (const [name, font] of Object.entries(FONTS)) page.style.setProperty(`--${name}`, font);
     page.innerHTML = this.formHtml(at !== undefined);
     document.body.append(page);
 
@@ -31,6 +40,17 @@ export class ChoosePlayerScene extends Phaser.Scene {
     nickname.value = player?.nickname ?? '';
     branch.value = player?.branch ?? '';
     find(page, `[value=${player?.avatar ?? DEFAULT_AVATAR}]`, HTMLInputElement).checked = true;
+
+    const chosenAvatar = () => {
+      const avatar = new FormData(form).get('avatar');
+      return isAvatarId(avatar) ? avatar : DEFAULT_AVATAR;
+    };
+    const closeUp = () => avatarPicture(this, chosenAvatar(), { size: 5 });
+    const model = this.add.image(SPOT.x, SPOT.feet, closeUp()).setOrigin(AVATAR_ORIGIN.x, AVATAR_ORIGIN.y);
+    form.addEventListener('change', () => {
+      model.setTexture(closeUp());
+      this.tweens.add({ targets: model, scaleY: { from: 0.94, to: 1 }, duration: 200, ease: 'Back.easeOut' });
+    });
 
     const hint = note.textContent;
     nickname.addEventListener('input', () => {
@@ -60,10 +80,9 @@ export class ChoosePlayerScene extends Phaser.Scene {
         nickname.focus();
         return;
       }
-      const avatar = new FormData(form).get('avatar');
       currentPlayer.save({
         nickname: chosen,
-        avatar: isAvatarId(avatar) ? avatar : DEFAULT_AVATAR,
+        avatar: chosenAvatar(),
         branch: isBranch(branch.value) ? branch.value : undefined,
       });
       goToHub();
@@ -86,7 +105,7 @@ export class ChoosePlayerScene extends Phaser.Scene {
       ({ id, name }) => `
         <label class="avatar">
           <input type="radio" name="avatar" value="${id}" />
-          <img src="${this.textures.getBase64(avatarPicture(this, id))}" alt="" />${name}
+          <img src="${this.textures.getBase64(avatarPicture(this, id, { size: 3 }))}" alt="" />${name}
         </label>`,
     );
     return `

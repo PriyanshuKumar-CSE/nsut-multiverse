@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { SCREEN } from '../src/core/screen';
+import { MAIN_BUTTON, OTHER_BUTTON } from '../src/core/screen';
 import { expect, test } from './game-test';
 import { drag, game, openGame, press, tap, waitFor } from './play';
 
@@ -45,12 +45,12 @@ test.describe('on a touch screen', () => {
 
   test('the player walks to a Portal by thumbstick', async ({ page }) => {
     await openGame(page);
-    await tap(page, { x: SCREEN.width / 2, y: 430 });
+    await tap(page, MAIN_BUTTON);
     await waitFor(page, 'hub');
 
     await drag(page, { x: 200, y: 400 }, { x: 290, y: 400 }, 2600);
     const { isReady } = await waitForDimension(page, 'tnp');
-    await tap(page, { x: SCREEN.width / 2, y: isReady ? 476 : 420 }); // Leave
+    await tap(page, isReady ? OTHER_BUTTON : MAIN_BUTTON); // Leave
     await waitFor(page, 'hub');
   });
 });

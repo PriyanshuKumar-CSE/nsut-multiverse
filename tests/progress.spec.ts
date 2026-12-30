@@ -1,4 +1,4 @@
-import { MENU_COLUMNS, SCREEN } from '../src/core/screen';
+import { CARDS_BUTTON, MAIN_BUTTON, OTHER_BUTTON } from '../src/core/screen';
 import { expect, test } from './game-test';
 import { game, openGame, press, tap, waitFor } from './play';
 
@@ -32,9 +32,9 @@ test('Cards and Titles can be viewed by keyboard', async ({ page }) => {
   await waitFor(page, 'hub');
   await press(page, 'c');
   await waitFor(page, 'collection:cards');
+  await press(page, 'ArrowRight');
   await press(page, 'Enter');
   await waitFor(page, 'collection:titles');
-  await press(page, 'ArrowRight');
   await press(page, 'Enter');
   await waitFor(page, 'hub');
 });
@@ -44,13 +44,13 @@ test.describe('on a touch screen', () => {
 
   test('Cards and Titles can be viewed by touch', async ({ page }) => {
     await openGame(page);
-    await tap(page, { x: SCREEN.width / 2, y: 430 });
+    await tap(page, MAIN_BUTTON);
     await waitFor(page, 'hub');
-    await tap(page, { x: SCREEN.width - 60, y: 34 });
+    await tap(page, CARDS_BUTTON);
     await waitFor(page, 'collection:cards');
-    await tap(page, { x: MENU_COLUMNS.left, y: 495 });
+    await tap(page, OTHER_BUTTON);
     await waitFor(page, 'collection:titles');
-    await tap(page, { x: MENU_COLUMNS.right, y: 495 });
+    await tap(page, MAIN_BUTTON);
     await waitFor(page, 'hub');
   });
 });

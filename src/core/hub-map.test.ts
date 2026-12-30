@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { DIMENSIONS, playableMission } from './dimensions';
 import {
   FINAL_PORTAL,
+  FINAL_PORTAL_SIGN,
   HUB,
+  PATHS,
   PLAYER_FEET,
   PORTALS,
   START,
@@ -14,7 +16,9 @@ import {
   portalAt,
   walls,
 } from './hub-map';
+import { AVATAR, AVATAR_ORIGIN } from './avatar-art';
 import type { MissionInfo } from './mission';
+import { HUB_BAR, SCREEN } from './screen';
 
 type Point = { x: number; y: number };
 
@@ -139,5 +143,22 @@ describe('what is behind a Portal', () => {
   it('is nothing yet, when there is no Mission or only a teaser', () => {
     expect(playableMission('hostel', [canteen])).toBeUndefined();
     expect(playableMission('canteen', [{ ...canteen, status: 'teaser' }])).toBeUndefined();
+  });
+
+  it('keeps the words of the Final Portal clear of the labels at the top of the screen', () => {
+    // On the paths beside the Final Portal, with the camera centred on the player.
+    const besidePath = PATHS.filter(({ y, width, height }) => width > height && y > FINAL_PORTAL.y && y < 500);
+    expect(besidePath).toHaveLength(1);
+    for (const { y } of besidePath) {
+      const topOfScreen = y - SCREEN.height / 2;
+      const { name } = FINAL_PORTAL_SIGN;
+      expect(name.y - name.height / 2 - topOfScreen).toBeGreaterThan(HUB_BAR.bottom);
+    }
+  });
+
+  it('starts the player clear of the words of the Final Portal', () => {
+    const topOfPlayer = START.y - AVATAR.height * AVATAR_ORIGIN.y;
+    const { status } = FINAL_PORTAL_SIGN;
+    expect(topOfPlayer).toBeGreaterThanOrEqual(status.y + status.height / 2);
   });
 });

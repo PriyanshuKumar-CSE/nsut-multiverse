@@ -1,11 +1,13 @@
 import Phaser from 'phaser';
+import { Button } from './button';
+import { COLOURS } from './look';
 import { addMenu } from './menu';
 import { playerProgress } from './player-progress';
 import { formatAuraChange } from './progress';
 import { QUIZ_MS, RAID, eventAura, pickQuestion, type Interruption } from './random-events';
 import { SCREEN } from './screen';
 import { showing } from './showing';
-import { addCentredText } from './text';
+import { SLANT, addCentredText, addText } from './text';
 
 export interface RandomEventData {
   event: Interruption;
@@ -16,7 +18,8 @@ export interface RandomEventData {
 /** Long enough to read, and for the player to stop mashing. */
 const ANNOUNCE_MS = 1500;
 const OUTCOME_MS = 1500;
-const BAR_WIDTH = 600;
+const BAR = { width: 600, height: 14, y: 142 } as const;
+const ANSWER = { width: 540, height: 60 } as const;
 
 const ANNOUNCEMENTS: Record<Interruption, [title: string, line: string]> = {
   quiz: ['SURPRISE QUIZ!', 'One question. Five seconds. No syllabus.'],
@@ -40,8 +43,8 @@ export class RandomEventScene extends Phaser.Scene {
 
     this.addCover(0.94);
     const [title, line] = ANNOUNCEMENTS[event];
-    addCentredText(this, 70, title, 48, '#ff7a8a').setFontStyle('bold');
-    const intro = addCentredText(this, 270, line, 28);
+    this.addBanner(title);
+    const intro = addCentredText(this, 280, line, 30);
     this.time.delayedCall(ANNOUNCE_MS, () => {
       intro.destroy();
       if (event === 'quiz') this.startQuiz();
@@ -52,12 +55,14 @@ export class RandomEventScene extends Phaser.Scene {
 
   private startQuiz(): void {
     const { question, answers, rightIndex } = pickQuestion(Math.random);
-    addCentredText(this, 180, question, 28);
+    addCentredText(this, 206, question, 27);
     this.startCountdown(QUIZ_MS, 'Too slow. The answer was obvious. To someone.');
     addMenu(
       this,
       answers.map((label, index) => ({
+        ...ANSWER,
         label,
+        isMain: false, // so it doesn't look like a hint
         x: SCREEN.width / 2,
         y: 300 + index * 76,
         onChoose: () => {
@@ -70,27 +75,33 @@ export class RandomEventScene extends Phaser.Scene {
 
   private startRaid(): void {
     this.startCountdown(RAID.ms, 'Proxy detected.');
-    this.drawOfficer(SCREEN.width / 2, 220);
+    const officer = this.drawOfficer(SCREEN.width / 2, 246);
 
     let taps = 0;
-    const button = this.add
-      .rectangle(SCREEN.width / 2, 400, 600, 150, 0x3b1f7a)
-      .setStrokeStyle(4, 0xffd84d)
-      .setInteractive({ useHandCursor: true });
-    const text = addCentredText(this, 400, `Present, sir! 0/${RAID.taps}`, 38);
+    const words = () => `PRESENT, SIR! ${Math.min(taps, RAID.taps)}/${RAID.taps}`;
+    const button = new Button(this, {
+      x: SCREEN.width / 2,
+      y: 424,
+      width: 580,
+      height: 116,
+      label: words(),
+      isMain: true,
+      textSize: 40,
+      onPress: () => answer(),
+    }).useHeadingFont();
     const answer = () => {
       taps += 1;
-      text.setText(`Present, sir! ${Math.min(taps, RAID.taps)}/${RAID.taps}`);
+      button.setLabel(words());
+      for (const thing of [officer, button]) this.tweens.add({ targets: thing, scale: { from: 0.96, to: 1 }, duration: 120 });
       if (taps >= RAID.taps) this.end(true, 'You were present. Physically.');
     };
-    button.on('pointerdown', answer);
     for (const key of ['SPACE', 'ENTER']) this.input.keyboard?.addKey(key).on('down', answer);
   }
 
   /** The player loses if this runs out. */
   private startCountdown(ms: number, tooLate: string): void {
     const bar = this.add
-      .rectangle((SCREEN.width - BAR_WIDTH) / 2, 118, BAR_WIDTH, 14, 0xffd84d)
+      .rectangle((SCREEN.width - BAR.width) / 2, BAR.y, BAR.width, BAR.height, COLOURS.yellow)
       .setOrigin(0, 0.5);
     this.tweens.add({ targets: bar, scaleX: 0, duration: ms });
     this.time.delayedCall(ms, () => this.end(false, tooLate));
@@ -103,9 +114,11 @@ export class RandomEventScene extends Phaser.Scene {
     const aura = playerProgress.addAura(change);
 
     this.addCover(1);
-    const colour = won ? '#7df9c9' : '#ff7a8a';
-    addCentredText(this, 230, `Aura ${formatAuraChange(change)}`, 54, colour).setFontStyle('bold');
-    addCentredText(this, 310, reason, 26);
+    const colour = won ? COLOURS.mint : COLOURS.coral;
+    addText(this, SCREEN.width / 2, 210, `${formatAuraChange(change)} AURA`, { size: 104, colour, isHeading: true })
+      .setOrigin(0.5)
+      .setAngle(SLANT);
+    addCentredText(this, 334, reason, 28);
     showing(this, { event: `${this.event}:${won ? 'won' : 'lost'}`, aura: String(aura) });
 
     this.time.delayedCall(OUTCOME_MS, () => {
@@ -116,18 +129,35 @@ export class RandomEventScene extends Phaser.Scene {
   }
 
   private addCover(alpha: number): void {
-    this.add.rectangle(0, 0, SCREEN.width, SCREEN.height, 0x160c2e, alpha).setOrigin(0);
+    this.add.rectangle(0, 0, SCREEN.width, SCREEN.height, COLOURS.deep, alpha).setOrigin(0);
   }
 
-  /** A plain shape until the art is drawn for the Blocks Mission. */
-  private drawOfficer(x: number, y: number): void {
+  /** Slides in from the side, like bad news. */
+  private addBanner(title: string): void {
+    const banner = this.add.container(SCREEN.width / 2, 74).setAngle(-2.5);
+    banner.add([
+      this.add.rectangle(0, 0, SCREEN.width + 140, 84, COLOURS.coral),
+      addText(this, 0, 0, title, { size: 56, colour: COLOURS.deep, isHeading: true }).setOrigin(0.5),
+    ]);
+    this.tweens.add({ targets: banner, x: { from: -SCREEN.width / 2, to: banner.x }, duration: 260, ease: 'Back.easeOut' });
+  }
+
+  /** Somebody made up, who loves a register. Plain shapes until the art is drawn for the Blocks Mission. */
+  private drawOfficer(x: number, y: number): Phaser.GameObjects.Graphics {
+    const [uniform, sleeves, skin, cap, dark] = [0x9a7646, 0x7a5a32, 0xd99a6c, 0x5f4526, 0x2b1a14];
     const art = this.add.graphics({ x, y });
-    art.fillStyle(0x8a7348).fillRect(-46, 18, 92, 62);
-    art.fillStyle(0xf2b98a).fillRect(-28, -30, 56, 48);
-    art.fillStyle(0x5a4a2c).fillRect(-36, -48, 72, 18).fillRect(-28, -62, 56, 16);
-    art.fillStyle(0xffd84d).fillCircle(0, -50, 6).fillRect(20, 32, 14, 8);
-    art.fillStyle(0x2b1a10).fillRect(-18, -18, 10, 5).fillRect(8, -18, 10, 5).fillRect(-18, -2, 36, 8);
-    art.fillStyle(0xffffff).fillRect(-40, 34, 34, 40);
-    art.fillStyle(0xff5a7a).fillRect(-34, 42, 22, 3).fillRect(-34, 50, 22, 3).fillRect(-34, 58, 22, 3);
+    art.fillStyle(uniform).fillRoundedRect(-62, 34, 124, 70, 24);
+    art.fillStyle(sleeves).fillRoundedRect(-82, 44, 34, 58, 16).fillRoundedRect(48, 44, 34, 58, 16);
+    art.fillStyle(skin).fillEllipse(0, 0, 82, 88);
+    art.fillStyle(cap).fillEllipse(0, -40, 92, 44).fillStyle(0x3a2a18).fillRoundedRect(-46, -36, 92, 14, 7);
+    art.fillStyle(COLOURS.yellow).fillCircle(0, -48, 9).fillRoundedRect(24, 52, 22, 10, 3);
+    for (const side of [-1, 1]) {
+      art.fillStyle(COLOURS.cream).fillCircle(side * 17, -4, 10);
+      art.fillStyle(dark).fillCircle(side * 17 + 3, -3, 5).fillEllipse(side * 13, 19, 32, 13);
+      art.lineStyle(6, dark).lineBetween(side * 30, -20, side * 8, -13);
+    }
+    art.fillStyle(COLOURS.cream).fillRoundedRect(-68, 48, 50, 56, 5);
+    for (const row of [60, 71, 82]) art.fillStyle(COLOURS.coral).fillRect(-60, row, 34, 4);
+    return art;
   }
 }

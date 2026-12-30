@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
 import { NEEDED, type Attendance } from './attendance';
-import { FINAL_PORTAL, HUB, LEAN, PORTALS, TREES, VIEW, edges, isFinalPortalHiding, isHiding, type HubPortal } from './hub-map';
+import { FINAL_PORTAL, FINAL_PORTAL_SIGN, HUB, LEAN, PORTALS, TREES, VIEW, edges, isFinalPortalHiding, isHiding, type HubPortal } from './hub-map';
 import {
   ARCH,
   BEAM_WIDTH,
   CLIFF,
+  EAVES,
   SWIRL_SIZE,
   TREE,
   paintArch,
@@ -13,14 +14,23 @@ import {
   paintIsland,
   paintPineTree,
   paintRoundTree,
+  paintSky,
   paintSwirl,
 } from './hub-paint';
-import { makeInkPicture } from './picture';
+import { COLOURS, css } from './look';
+import { makeInkPicture, type Ink } from './picture';
+import { addText } from './text';
 
 // Things on the map are layered by the y of their feet, like the player. These go under all of them.
-const LAYER = { stars: -20, island: -10, light: -5 } as const;
+const LAYER = { sky: -20, island: -10, light: -5 } as const;
 /** The parts of a Portal, from back to front. All are behind a player who steps into it. */
 const PORTAL_LAYER = { arch: -12, beam: -11, sparks: -10 } as const;
+
+/** Around the edges of the map. */
+export const SKY = 0x9fd0cc;
+
+/** Tall things are painted at twice their size, because other screens show them close up. */
+const SHARPNESS = 2;
 
 type Spot = Pick<HubPortal, 'x' | 'y'>;
 
@@ -30,8 +40,9 @@ export interface Campus {
 }
 
 export function drawCampus(scene: Phaser.Scene, attendance: Attendance): Campus {
-  scene.cameras.main.setBackgroundColor('#1b1140');
-  drawStars(scene);
+  scene.cameras.main.setBackgroundColor(SKY);
+  makeInkPicture(scene, 'hub-sky', VIEW.width, VIEW.height, paintSky);
+  scene.add.image(VIEW.x, VIEW.y, 'hub-sky').setOrigin(0).setDepth(LAYER.sky);
   makeInkPicture(scene, 'hub-island', HUB.width, HUB.height + CLIFF, paintIsland);
   scene.add.image(0, 0, 'hub-island').setOrigin(0).setDepth(LAYER.island);
   drawTrees(scene);
@@ -55,32 +66,32 @@ export function drawCampus(scene: Phaser.Scene, attendance: Attendance): Campus 
   };
 }
 
-function drawStars(scene: Phaser.Scene): void {
-  for (let star = 0; star < 80; star++) {
-    const x = Phaser.Math.Between(VIEW.x, VIEW.x + VIEW.width);
-    const y = Phaser.Math.Between(VIEW.y, VIEW.y + VIEW.height);
-    const brightness = Phaser.Math.FloatBetween(0.2, 0.9);
-    scene.add.rectangle(x, y, 3, 3, 0xffffff, brightness).setDepth(LAYER.stars);
-  }
+/** Paints at twice the size, so show it at a scale of 1 / SHARPNESS. */
+function makeSharpPicture(scene: Phaser.Scene, name: string, width: number, height: number, paint: (ink: Ink) => void): void {
+  makeInkPicture(scene, name, width * SHARPNESS, height * SHARPNESS, (ink) => {
+    ink.scale(SHARPNESS, SHARPNESS);
+    paint(ink);
+  });
 }
 
 function drawBuilding(scene: Phaser.Scene, portal: HubPortal): Phaser.GameObjects.Image {
   const { id, building, tall } = portal;
   const name = `hub-building-${id}`;
-  makeInkPicture(scene, name, building.width + tall * LEAN, building.height + tall, (ink) =>
-    paintBuilding(ink, portal),
+  makeSharpPicture(scene, name, building.width + tall * LEAN + EAVES * 2, building.height + tall + EAVES * 2, (ink) =>
+    paintBuilding(ink, portal, SHARPNESS),
   );
   const { right, bottom } = edges(building);
-  return scene.add.image(right, bottom, name).setOrigin(1, 1).setDepth(bottom);
+  return scene.add.image(right + EAVES, bottom + EAVES, name).setOrigin(1, 1).setScale(1 / SHARPNESS).setDepth(bottom);
 }
 
 function drawTrees(scene: Phaser.Scene): void {
-  makeInkPicture(scene, 'hub-round-tree', TREE.width, TREE.height, paintRoundTree);
-  makeInkPicture(scene, 'hub-pine-tree', TREE.width, TREE.height, paintPineTree);
+  makeSharpPicture(scene, 'hub-round-tree', TREE.width, TREE.height, paintRoundTree);
+  makeSharpPicture(scene, 'hub-pine-tree', TREE.width, TREE.height, paintPineTree);
   TREES.forEach(({ x, y }, index) => {
     const tree = scene.add
       .image(x, y + 8, index % 2 ? 'hub-pine-tree' : 'hub-round-tree')
       .setOrigin(0.5, 1)
+      .setScale(1 / SHARPNESS)
       .setDepth(y + 8);
     scene.tweens.add({
       targets: tree,
@@ -102,8 +113,8 @@ function drawFinalPortal(scene: Phaser.Scene, attendance: Attendance): Phaser.Ga
   if (isEnough) drawLight(scene, { ...spot, colour: 0xfff2b0 }, { scale: 1.5, tall: 300 });
   else addMapText(scene, x, y - 28, `${NEEDED * 100}%`, 24).setDepth(spot.y + PORTAL_LAYER.beam);
   // Above the tree and the buildings, so it can always be read.
-  addMapText(scene, x, y - 104, 'FINAL PORTAL', 22).setDepth(HUB.height);
-  addMapText(scene, x, y + 52, finalPortalStatus(attendance), 18);
+  addMapText(scene, x, FINAL_PORTAL_SIGN.name.y, 'FINAL PORTAL', 22).setDepth(HUB.height);
+  addMapText(scene, x, FINAL_PORTAL_SIGN.status.y, finalPortalStatus(attendance), 17);
   return arch;
 }
 
@@ -121,16 +132,7 @@ export function addMapText(
   text: string,
   size: number,
 ): Phaser.GameObjects.Text {
-  return scene.add
-    .text(x, y, text, {
-      fontFamily: 'monospace',
-      fontSize: `${size}px`,
-      fontStyle: 'bold',
-      color: '#ffffff',
-      stroke: '#160c2e',
-      strokeThickness: 5,
-    })
-    .setOrigin(0.5);
+  return addText(scene, x, y, text, { size }).setStroke(css(COLOURS.deep), 6).setOrigin(0.5);
 }
 
 type PortalSpot = Pick<HubPortal, 'x' | 'y' | 'colour'>;
@@ -142,8 +144,8 @@ function drawArch(
   { scale, isOpen }: { scale: number; isOpen: boolean },
 ): Phaser.GameObjects.Container {
   const name = `hub-arch-${colour}`;
-  makeInkPicture(scene, name, ARCH.width, ARCH.height, (ink) => paintArch(ink, colour));
-  const stone = scene.add.image(-ARCH.middle, 4, name).setOrigin(0, 1);
+  makeSharpPicture(scene, name, ARCH.width, ARCH.height, (ink) => paintArch(ink, colour));
+  const stone = scene.add.image(-ARCH.middle, 4, name).setOrigin(0, 1).setScale(1 / SHARPNESS);
   const arch = scene.add.container(x, y, [stone]).setScale(scale).setDepth(y + PORTAL_LAYER.arch);
   if (isOpen) arch.add(scene.add.container(0, -33, [drawSwirl(scene, colour)]).setScale(0.86, 1.1));
   return arch;
@@ -167,19 +169,19 @@ function drawLight(
 ): void {
   const name = `hub-beam-${colour}-${tall}`;
   makeInkPicture(scene, name, BEAM_WIDTH, tall, (ink) => paintBeam(ink, colour, tall));
-  const pool = scene.add.ellipse(x, y + 8, 108 * scale, 40 * scale, colour).setAlpha(0.4).setDepth(LAYER.light);
+  const pool = scene.add.ellipse(x, y + 8, 108 * scale, 40 * scale, colour).setAlpha(0.26).setDepth(LAYER.light);
   const beam = scene.add
     .image(x, y + 14, name)
     .setOrigin(0.5, 1)
     .setScale(scale, 1)
-    .setAlpha(0.26) // faint, so the Portal behind it stays clear
+    .setAlpha(0.12) // faint, so the Portal behind it stays clear
     .setBlendMode(Phaser.BlendModes.ADD)
     .setDepth(y + PORTAL_LAYER.beam);
   const breathe = { duration: 1200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' };
-  scene.tweens.add({ targets: pool, alpha: 0.12, ...breathe });
-  scene.tweens.add({ targets: beam, alpha: 0.12, ...breathe });
+  scene.tweens.add({ targets: pool, alpha: 0.08, ...breathe });
+  scene.tweens.add({ targets: beam, alpha: 0.05, ...breathe });
 
-  for (let index = 0; index < 5 * scale; index++) {
+  for (let index = 0; index < 3 * scale; index++) {
     const across = Phaser.Math.Between(-28, 28) * scale;
     const spark = scene.add
       .rectangle(x + across, y, 3, 3, index % 2 ? 0xffffff : colour)
