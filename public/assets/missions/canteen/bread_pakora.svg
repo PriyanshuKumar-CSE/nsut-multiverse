@@ -2,9 +2,9 @@
   <!-- Soft shadow -->
   <ellipse cx="48" cy="76" rx="35" ry="7.5" fill="#D4BE9E"/>
   <!-- Thick fried pakora side wall -->
-  <path d="M15 62 L15 54 L51 19 L82 54 L82 62 Q48 75 15 62 Z" fill="#A65E24" stroke="#3A261A" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M15 62 L15 54 L51 19 L82 54 L82 62 Q48 75 15 62 Z" fill="#A65E24"/>
   <!-- Fried golden-brown bread triangle face -->
-  <path d="M15 54 L51 18 L82 54 Q48 66 15 54 Z" fill="#D98B38" stroke="#3A261A" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M15 54 L51 18 L82 54 Q48 66 15 54 Z" fill="#D98B38"/>
   <!-- Soft inner toasted crumb -->
   <path d="M25 50 L51 25 L72 50 Q48 57 25 50 Z" fill="#E8A959"/>
   <!-- Subtle fried batter spots -->

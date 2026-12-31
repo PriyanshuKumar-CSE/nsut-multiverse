@@ -7,7 +7,7 @@ import { addText } from '../../core/text';
 import { Camera, type Place } from './camera';
 import { PICTURE_METRES, avatarFromBehind, personPicture } from './people';
 import { HUD_DEPTH, depthOf, horizonPicture, stand, thingPicture } from './scenery';
-import { Tag } from './tag';
+import { Tag } from '../../core/tag';
 import { COINS_NEEDED, LAP, STRETCH, TRACK, isOnGrass, type Track } from './track';
 
 const CAMERA = { behind: 5.2, up: 3.3, ahead: 6, lookAt: 0.6, angle: 54 } as const;

@@ -9,7 +9,7 @@ import { BALLS, RUN_UP, TARGETS, WINDOWS, type Ball, type Cricket, type Side } f
 import { avatarFromBehind, dogPicture, personPicture, PICTURE_METRES } from './people';
 import { HUD_DEPTH, depthOf, paintField, paintPitch, stand, thingPicture } from './scenery';
 import { Scoreboard } from './scoreboard';
-import { Tag } from './tag';
+import { Tag } from '../../core/tag';
 
 const VIEW = new Camera({ x: 0.65, y: 2.88, z: 13.84 }, { x: 0, y: 0.66, z: 5.4 }, 50);
 const BATTER: Place = { x: -0.95, y: 0, z: 9.3 };

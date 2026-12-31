@@ -1,27 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="110" height="130" viewBox="0 0 110 130">
   <!-- Backpack -->
-  <rect x="21" y="77" width="68" height="44" rx="14" fill="#4F7A4C" stroke="#3A261A" stroke-width="3"/>
+  <rect x="21" y="77" width="68" height="44" rx="14" fill="#4F7A4C"/>
   <!-- Warm walnut jacket over cream tee -->
-  <path d="M18 130 Q18 82 55 82 Q92 82 92 130 Z" fill="#8B5E3C" stroke="#3A261A" stroke-width="3.2" stroke-linejoin="round"/>
+  <path d="M18 130 Q18 82 55 82 Q92 82 92 130 Z" fill="#8B5E3C"/>
   <!-- Cream tee front -->
-  <path d="M43 83 L67 83 L64 130 L46 130 Z" fill="#FFF8EE" stroke="#3A261A" stroke-width="2.5"/>
+  <path d="M43 83 L67 83 L64 130 L46 130 Z" fill="#FFF8EE"/>
   <!-- Jacket lapels -->
   <path d="M40 83 L47 104 M70 83 L63 104" stroke="#6B4226" stroke-width="4" stroke-linecap="round"/>
   <!-- Single crossbody backpack strap -->
-  <path d="M33 84 L67 130" stroke="#3A261A" stroke-width="7" stroke-linecap="round" opacity="0.82"/>
+  <path d="M33 84 L67 130" opacity="0.82"/>
   <!-- Neck -->
-  <rect x="47" y="71" width="16" height="16" rx="6" fill="#B5764C" stroke="#3A261A" stroke-width="2.6"/>
+  <rect x="47" y="71" width="16" height="16" rx="6" fill="#B5764C"/>
   <!-- Ears -->
-  <circle cx="29" cy="54" r="5.5" fill="#B5764C" stroke="#3A261A" stroke-width="2.6"/>
-  <circle cx="81" cy="54" r="5.5" fill="#B5764C" stroke="#3A261A" stroke-width="2.6"/>
+  <circle cx="29" cy="54" r="5.5" fill="#B5764C"/>
+  <circle cx="81" cy="54" r="5.5" fill="#B5764C"/>
   <!-- Face base -->
-  <ellipse cx="55" cy="52" rx="25" ry="26" fill="#B5764C" stroke="#3A261A" stroke-width="3.2"/>
+  <ellipse cx="55" cy="52" rx="25" ry="26" fill="#B5764C"/>
   <!-- Neat parted hair -->
   <path d="M29 48 Q30 23 55 22 Q81 23 81 49 Q73 34 62 31 Q50 29 42 36 Q34 40 29 48 Z" fill="#2A1B12"/>
   <!-- Rectangular glasses -->
-  <rect x="36" y="43" width="16" height="12" rx="3" fill="#FFF8EE" fill-opacity="0.18" stroke="#3A261A" stroke-width="2.3"/>
-  <rect x="58" y="43" width="16" height="12" rx="3" fill="#FFF8EE" fill-opacity="0.18" stroke="#3A261A" stroke-width="2.3"/>
-  <path d="M52 49 L58 49 M30 48 L36 48 M74 48 L80 48" stroke="#3A261A" stroke-width="2.2" stroke-linecap="round"/>
+  <rect x="36" y="43" width="16" height="12" rx="3" fill="#FFF8EE" fill-opacity="0.18" stroke="#2B1A14" stroke-width="2"/>
+  <rect x="58" y="43" width="16" height="12" rx="3" fill="#FFF8EE" fill-opacity="0.18" stroke="#2B1A14" stroke-width="2"/>
+  <path d="M52 49 L58 49 M30 48 L36 48 M74 48 L80 48" stroke="#2B1A14" stroke-width="2" stroke-linecap="round"/>
   <!-- Soft blush -->
   <ellipse cx="38" cy="60" rx="4" ry="2.2" fill="#8B4326" opacity="0.22"/>
   <ellipse cx="72" cy="60" rx="4" ry="2.2" fill="#8B4326" opacity="0.22"/>

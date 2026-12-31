@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
-import { COLOURS } from '../../core/look';
-import { addText } from '../../core/text';
+import { COLOURS } from './look';
+import { addText } from './text';
 
 interface TagLook {
   size: number;

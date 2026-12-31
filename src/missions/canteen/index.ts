@@ -7,7 +7,7 @@ export const canteenMission: MissionInfo = {
   name: 'The Last Samosa',
   status: 'playable',
   howToPlay:
-    'Pick a ticket (1–3), make or grab items (Q/W/E/R/A/S/D), then press Space to serve before the lunch rush explodes.',
+    'Tap a customer, cook what they want, then serve it before they leave. At the end, hit the green zone to win the last samosa.',
   demoStage: 3,
   card: {
     name: 'The Chai Oracle',

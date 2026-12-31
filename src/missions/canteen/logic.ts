@@ -52,13 +52,6 @@ export interface BossState {
   waitingFor: 'start' | 'hit' | 'miss' | null;
 }
 
-export type FeedbackTone = 'info' | 'good' | 'bad';
-
-export interface FeedbackMessage {
-  text: string;
-  tone: FeedbackTone;
-}
-
 export interface CanteenState {
   status: GameStatus;
   stage: Stage;
@@ -84,7 +77,6 @@ export interface CanteenState {
   stations: Record<ItemType, StationState>;
   boss: BossState;
   nextTicketId: number;
-  lastFeedback: FeedbackMessage | null;
   result: CanteenMissionResult | null;
 }
 
@@ -306,11 +298,6 @@ function countActiveTickets(tickets: Array<TicketState | null>): number {
   return count;
 }
 
-function setFeedback(state: CanteenState, text: string, tone: FeedbackTone): CanteenState {
-  state.lastFeedback = { text, tone };
-  return state;
-}
-
 function finishGame(
   state: CanteenState,
   outcome: MissionOutcome,
@@ -347,7 +334,7 @@ function setupStage(
     state.tickets = [null, null, null];
     state.selectedTicketSlot = null;
     state.boss = createIdleBossState(rng);
-    return setFeedback(state, `Last samosa! Grab in the green zone ${BOSS_GRABS_REQUIRED} times.`, 'info');
+    return state;
   }
 
   const config = STAGE_CONFIGS[stage];
@@ -360,13 +347,7 @@ function setupStage(
   for (let count = 0; count < config.startWith; count += 1) seatCustomer(state, rng, presetOrders);
   state.nextArrivalMs = config.arrivalEveryMs;
   state.selectedTicketSlot = 0;
-  return setFeedback(
-    state,
-    stage === 1
-      ? `Lunch rush! Serve ${config.targetServed} trays.`
-      : `Double orders! Serve ${config.targetServed} trays. Cook side by side.`,
-    'info',
-  );
+  return state;
 }
 
 /**
@@ -479,7 +460,6 @@ export function createInitialState(options: CreateStateOptions = {}): CanteenSta
     stations: createEmptyStations(),
     boss: createIdleBossState(rng),
     nextTicketId: 1,
-    lastFeedback: null,
     result: null,
   };
 
@@ -554,40 +534,40 @@ export function useStation(state: CanteenState, item: ItemType): CanteenState {
   if (station.durationMs === 0) {
     const ticket = getSelectedTicket(state);
     if (!ticket) {
-      return setFeedback(state, 'Pick a ticket first (1-3).', 'info');
+      return state;
     }
     if (ticket.tray.length >= ticket.order.length) {
-      return setFeedback(state, 'Tray full! Press Space to serve.', 'info');
+      return state;
     }
     ticket.tray.push(item);
-    return setFeedback(state, `Added ${ITEM_LABELS[item]} to ticket #${ticket.slot + 1}.`, 'info');
+    return state;
   }
 
   // Timed stations: chai / momos
   if (station.status === 'idle') {
     station.status = 'brewing';
     station.elapsedMs = 0;
-    return setFeedback(state, `${ITEM_LABELS[item]} started...`, 'info');
+    return state;
   }
 
   if (station.status === 'brewing') {
     const leftSec = Math.max(0.1, (station.durationMs - station.elapsedMs) / 1000).toFixed(1);
-    return setFeedback(state, `${ITEM_LABELS[item]} cooking (${leftSec}s left).`, 'info');
+    return state;
   }
 
   // status === 'ready': deliver strictly to the currently selected ticket
   const ticket = getSelectedTicket(state);
   if (!ticket) {
-    return setFeedback(state, 'Pick a ticket first (1-3) before grabbing!', 'info');
+    return state;
   }
   if (ticket.tray.length >= ticket.order.length) {
-    return setFeedback(state, `Ticket #${ticket.slot + 1} tray is full! Press Space to serve.`, 'info');
+    return state;
   }
 
   ticket.tray.push(item);
   station.status = 'idle';
   station.elapsedMs = 0;
-  return setFeedback(state, `Put ${ITEM_LABELS[item]} on ticket #${ticket.slot + 1}.`, 'info');
+  return state;
 }
 
 /**
@@ -602,22 +582,17 @@ export function serveOrGrab(state: CanteenState): CanteenState {
 
   const ticket = getSelectedTicket(state);
   if (!ticket) {
-    return setFeedback(state, 'No ticket selected!', 'info');
+    return state;
   }
 
   if (ticket.tray.length === 0) {
-    return setFeedback(state, 'Tray is empty! Add items first.', 'info');
+    return state;
   }
 
   if (ordersMatch(ticket.order, ticket.tray)) {
     state.stageServed += 1;
     state.totalServed += 1;
     state.tickets[ticket.slot] = null;
-    setFeedback(
-      state,
-      `Served ticket #${ticket.slot + 1}! (${state.stageServed}/${state.stageTarget})`,
-      'good',
-    );
 
     if (checkStageWinCondition(state)) {
       return completeCurrentStage(state);
@@ -631,7 +606,7 @@ export function serveOrGrab(state: CanteenState): CanteenState {
   ticket.tray = [];
   state.wrongTrays += 1;
   state.score = computeScore(state.expiredTickets, state.wrongTrays, state.missedGrabs);
-  return setFeedback(state, 'Wrong order! Tray emptied (-75). Timer still ticking!', 'bad');
+  return state;
 }
 
 function attemptSamosaGrab(state: CanteenState): CanteenState {
@@ -646,11 +621,7 @@ function attemptSamosaGrab(state: CanteenState): CanteenState {
     }
     boss.waitMs = HIT_WAIT_MS;
     boss.waitingFor = 'hit';
-    return setFeedback(
-      state,
-      `Nice grab! (${boss.playerGrabs}/${boss.grabsRequired})`,
-      'good',
-    );
+    return state;
   }
 
   state.missedGrabs += 1;
@@ -660,7 +631,7 @@ function attemptSamosaGrab(state: CanteenState): CanteenState {
   state.stageTimeLeftMs = Math.max(1, state.stageTimeLeftMs - MISS_COSTS_MS);
   boss.crowdProgress = crowdProgress(state);
   state.score = computeScore(state.expiredTickets, state.wrongTrays, state.missedGrabs);
-  return setFeedback(state, 'Missed! The crowd steps closer. (-50)', 'bad');
+  return state;
 }
 
 /**
@@ -705,7 +676,6 @@ export function stepGame(state: CanteenState, rawDtMs: number): CanteenState {
       state.tickets[slot] = null;
       state.expiredTickets += 1;
       state.score = computeScore(state.expiredTickets, state.wrongTrays, state.missedGrabs);
-      setFeedback(state, `Ticket #${slot + 1} walked out! (-150)`, 'bad');
       // The player picks the next one, so food in their hand never goes to somebody else.
       if (state.selectedTicketSlot === slot) {
         state.selectedTicketSlot = null;

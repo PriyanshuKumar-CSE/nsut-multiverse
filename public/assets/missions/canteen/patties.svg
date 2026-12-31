@@ -2,11 +2,11 @@
   <!-- Soft shadow -->
   <ellipse cx="48" cy="74" rx="36" ry="8" fill="#D4BE9E"/>
   <!-- Layered flaky bottom puff crust -->
-  <path d="M13 62 L52 24 L84 62 Q78 72 48 73 Q19 72 13 62 Z" fill="#B87633" stroke="#3A261A" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M13 62 L52 24 L84 62 Q78 72 48 73 Q19 72 13 62 Z" fill="#B87633"/>
   <!-- Flaky pastry layers line -->
   <path d="M18 61 Q48 66 79 60" fill="none" stroke="#FFF0D2" stroke-width="2.2" stroke-linecap="round" opacity="0.7"/>
   <!-- Golden baked top triangle -->
-  <path d="M14 58 L50 20 L83 56 Q48 64 14 58 Z" fill="#E3A552" stroke="#3A261A" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M14 58 L50 20 L83 56 Q48 64 14 58 Z" fill="#E3A552"/>
   <!-- Lighter center puff highlight -->
   <path d="M26 51 L49 28 L69 50 Q48 54 26 51 Z" fill="#F0C47C"/>
   <!-- Flake lines -->

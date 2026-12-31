@@ -330,18 +330,20 @@ DoodleNet doesn't know samosas, so **a triangle is a samosa**. A dash, or any ob
 
 **Idea:** Survive the lunch rush behind the counter, then fight everyone for the last samosa.
 
-**Controls:** Tap or click. Keys 1–3 pick a ticket, Q/W/E use a station, and Space serves or grabs.
+**Controls:** Tap or click. Keys 1–3 choose a customer, Q/W/E/R/A/S/D use a station, and Space serves or grabs.
 
 | Stage | Time | What happens |
 |---|---|---|
-| 1 | 45 s | Serve 3 trays with one item each. |
-| 2 | 45 s | Serve 4 trays with two items each. |
-| 3, boss | 25 s | One samosa left. A marker slides across a bar; press while it's in the green zone. Do it 3 times before the crowd does. |
+| 1 | 62 s | Serve 9 trays with one item each. A customer comes every 5.5 s. |
+| 2 | 78 s | Serve 8 trays with two items each. A customer comes every 7.5 s. |
+| 3, boss | 35 s | One samosa left. A marker slides across a bar; press while it's in the green zone. Do it 6 times before the crowd gets there. |
 
-- **Stations:** chai takes 3 s, momos take 5 s, and biscuits are instant. Stations can run at the same time.
+- **Stations:** chai and cold coffee take 3 s, maggi and bread pakora take 4 s, momos take 5 s, and biscuits and patties are instant. Stations can run at the same time.
+- **Customers:** they arrive one at a time, so even a very fast player needs about 100 seconds to win.
 - **Wrong order:** empties that tray while its timer keeps running.
-- **Lose if:** 3 tickets expire, you miss the serving target, or the crowd gets the samosa.
-- **Score:** start at 1000. Lose 150 per expired ticket, 75 per wrong tray and 50 per missed grab.
+- **A missed grab:** freezes the marker for 0.7 s and takes 1.5 s off the clock, so pressing all the time loses.
+- **Lose if:** 3 customers leave hungry, you miss the serving target, or the crowd gets the samosa.
+- **Score:** start at 1000. Lose 150 per customer who leaves, 75 per wrong tray and 50 per missed grab.
 - **Card:** The Chai Oracle, "Your future is... two minutes away."
 - **Titles:** Samosa Supremacy (win), Bro Came Late (lost the samosa), Khulle Nahi Hain (lost in the rush).
 - **Demo stage:** 3

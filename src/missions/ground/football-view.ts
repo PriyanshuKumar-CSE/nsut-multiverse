@@ -8,7 +8,7 @@ import { KICK_AT, SAVES_NEEDED, SHOTS, flightOf, type Football } from './footbal
 import { PICTURE_METRES, avatarFromBehind, personPicture } from './people';
 import { HUD_DEPTH, depthOf, paintField, paintPenaltyArea, stand, thingPicture } from './scenery';
 import { Scoreboard } from './scoreboard';
-import { Tag } from './tag';
+import { Tag } from '../../core/tag';
 
 const VIEW = new Camera({ x: 0, y: 3.65, z: 16.6 }, { x: 0, y: 0.86, z: 6.5 }, 50);
 const GOAL = { half: 3.66, top: 2.44, z: 10, back: 11.4 } as const;

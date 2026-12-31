@@ -3,11 +3,11 @@
   <ellipse cx="48" cy="78" rx="28" ry="6.5" fill="#D4BE9E"/>
   <!-- Steel fork sticking out -->
   <g transform="rotate(28 65 34)">
-    <rect x="62" y="10" width="6" height="36" rx="2.5" fill="#C7C1B5" stroke="#3A261A" stroke-width="2.5"/>
-    <path d="M58 42 L58 50 M62 42 L62 50 M66 42 L66 50 M70 42 L70 50" stroke="#3A261A" stroke-width="2.2" stroke-linecap="round"/>
+    <rect x="62" y="10" width="6" height="36" rx="2.5" fill="#C7C1B5"/>
+    <path d="M58 42 L58 50 M62 42 L62 50 M66 42 L66 50 M70 42 L70 50"/>
   </g>
   <!-- Wavy noodle mound -->
-  <path d="M18 48 Q24 27 48 28 Q72 27 78 48 Z" fill="#EBB64A" stroke="#3A261A" stroke-width="3.2" stroke-linejoin="round"/>
+  <path d="M18 48 Q24 27 48 28 Q72 27 78 48 Z" fill="#EBB64A"/>
   <path d="M24 44 Q31 35 38 43 Q45 34 52 43 Q60 35 69 44" fill="none" stroke="#B6761E" stroke-width="2.6" stroke-linecap="round"/>
   <path d="M30 37 Q38 30 46 37 Q54 30 62 37" fill="none" stroke="#B6761E" stroke-width="2.4" stroke-linecap="round"/>
   <!-- Little peas & masala bits -->
@@ -15,8 +15,8 @@
   <circle cx="56" cy="36" r="2.5" fill="#6B9B5E"/>
   <circle cx="48" cy="43" r="2" fill="#B84336"/>
   <!-- Warm terracotta bowl -->
-  <path d="M14 48 L82 48 Q79 74 56 76 L40 76 Q17 74 14 48 Z" fill="#C85A32" stroke="#3A261A" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M14 48 L82 48 Q79 74 56 76 L40 76 Q17 74 14 48 Z" fill="#C85A32"/>
   <path d="M19 56 Q48 61 77 56" fill="none" stroke="#F5E6D3" stroke-width="2.8" stroke-linecap="round" opacity="0.75"/>
   <!-- Bowl rim -->
-  <rect x="12" y="45" width="72" height="7" rx="3.5" fill="#FFF8EE" stroke="#3A261A" stroke-width="3"/>
+  <rect x="12" y="45" width="72" height="7" rx="3.5" fill="#FFF8EE"/>
 </svg>
