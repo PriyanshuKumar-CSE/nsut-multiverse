@@ -46,7 +46,10 @@ export interface BossState {
   playerGrabs: number;
   grabsRequired: number;
   crowdProgress: number; // 0..1 (1 = crowd gets the samosa)
-  crowdGrabs: number; // 0..BOSS_GRABS_REQUIRED visual indicator
+  /** The marker stands still this long, and presses do nothing. */
+  waitMs: number;
+  /** Why it stands still. After a hit, the next round starts when it moves again. */
+  waitingFor: 'start' | 'hit' | 'miss' | null;
 }
 
 export type FeedbackTone = 'info' | 'good' | 'bad';
@@ -66,6 +69,8 @@ export interface CanteenState {
   stageDurationMs: number;
   stageServed: number;
   stageTarget: number;
+  /** Customers who have come in this stage. */
+  stageArrived: number;
   totalServed: number;
   totalElapsedMs: number;
   expiredTickets: number;
@@ -74,10 +79,11 @@ export interface CanteenState {
   score: number;
   tickets: Array<TicketState | null>; // always length 3
   selectedTicketSlot: 0 | 1 | 2 | null;
+  /** Until the next customer. It waits at 0 while the counter is full. */
+  nextArrivalMs: number;
   stations: Record<ItemType, StationState>;
   boss: BossState;
   nextTicketId: number;
-  pendingStageTransition: Stage | null;
   lastFeedback: FeedbackMessage | null;
   result: CanteenMissionResult | null;
 }
@@ -95,8 +101,11 @@ export interface StageConfig {
   durationMs: number;
   targetServed: number;
   orderSize: 1 | 2;
-  ticketLifetimesMs: [number, number, number];
-  refillTicketLifetimeMs: number;
+  /** How many customers are there when the stage begins. */
+  startWith: 1 | 2 | 3;
+  /** Then one more comes this often, so even a very fast player can't rush the lunch hour. */
+  arrivalEveryMs: number;
+  ticketLifetimeMs: number;
 }
 
 export const STARTING_SCORE = 1000;
@@ -108,7 +117,7 @@ export const WRONG_TRAY_PENALTY = 75;
 export const MISSED_GRAB_PENALTY = 50;
 
 export const MAX_EXPIRED_TICKETS = 3;
-export const BOSS_GRABS_REQUIRED = 5;
+export const BOSS_GRABS_REQUIRED = 6;
 
 export const ITEM_TYPES: readonly ItemType[] = [
   'chai',
@@ -131,30 +140,25 @@ export const STATION_DURATION_MS: Record<ItemType, number> = {
 };
 
 export const STAGE_CONFIGS: Record<1 | 2, StageConfig> = {
-  1: {
-    durationMs: 45_000,
-    targetServed: 3,
-    orderSize: 1,
-    ticketLifetimesMs: [22_000, 26_000, 30_000],
-    refillTicketLifetimeMs: 22_000,
-  },
-  2: {
-    durationMs: 45_000,
-    targetServed: 4,
-    orderSize: 2,
-    ticketLifetimesMs: [20_000, 23_000, 26_000],
-    refillTicketLifetimeMs: 20_000,
-  },
+  1: { durationMs: 62_000, targetServed: 9, orderSize: 1, startWith: 2, arrivalEveryMs: 5_500, ticketLifetimeMs: 24_000 },
+  2: { durationMs: 78_000, targetServed: 8, orderSize: 2, startWith: 2, arrivalEveryMs: 7_500, ticketLifetimeMs: 30_000 },
 };
 
-export const STAGE_3_DURATION_MS = 45_000;
+export const STAGE_3_DURATION_MS = 35_000;
+/** Nobody can press before they have seen the bar. */
+export const BOSS_START_WAIT_MS = 2_000;
+export const HIT_WAIT_MS = 1_300;
+/** A miss freezes the marker, and the crowd uses that time. Pressing all the time doesn't win. */
+export const MISS_WAIT_MS = 700;
+export const MISS_COSTS_MS = 1_500;
 
 export const BOSS_ROUNDS: ReadonlyArray<{ speed: number; zoneWidth: number }> = [
-  { speed: 0.85, zoneWidth: 0.26 },
-  { speed: 1.0, zoneWidth: 0.23 },
-  { speed: 1.15, zoneWidth: 0.2 },
-  { speed: 1.32, zoneWidth: 0.17 },
-  { speed: 1.5, zoneWidth: 0.14 },
+  { speed: 0.55, zoneWidth: 0.26 },
+  { speed: 0.65, zoneWidth: 0.23 },
+  { speed: 0.75, zoneWidth: 0.2 },
+  { speed: 0.85, zoneWidth: 0.18 },
+  { speed: 0.95, zoneWidth: 0.16 },
+  { speed: 1.05, zoneWidth: 0.14 },
 ];
 
 export const TITLES: Record<TitleId, string> = {
@@ -245,7 +249,8 @@ function createIdleBossState(rng: () => number): BossState {
     playerGrabs: 0,
     grabsRequired: BOSS_GRABS_REQUIRED,
     crowdProgress: 0,
-    crowdGrabs: 0,
+    waitMs: BOSS_START_WAIT_MS,
+    waitingFor: 'start',
   };
 }
 
@@ -276,11 +281,11 @@ function generateOrder(
     if (pick) return [pick];
   }
 
-  const items: ItemType[] = [];
-  for (let i = 0; i < size; i += 1) {
-    items.push(pickRandomItem(rng));
-  }
-  return items;
+  // Two of the same can't cook side by side, so an order never has them.
+  const first = pickRandomItem(rng);
+  if (size === 1) return [first];
+  const others = ITEM_TYPES.filter((item) => item !== first);
+  return [first, others[Math.floor(Math.max(0, Math.min(0.9999, rng())) * others.length)] ?? 'chai'];
 }
 
 export function ordersMatch(order: readonly ItemType[], tray: readonly ItemType[]): boolean {
@@ -291,13 +296,6 @@ export function ordersMatch(order: readonly ItemType[], tray: readonly ItemType[
     if (a[i] !== b[i]) return false;
   }
   return true;
-}
-
-function findFirstActiveSlot(tickets: Array<TicketState | null>): 0 | 1 | 2 | null {
-  for (let i = 0; i < 3; i += 1) {
-    if (tickets[i] !== null) return i as 0 | 1 | 2;
-  }
-  return null;
 }
 
 function countActiveTickets(tickets: Array<TicketState | null>): number {
@@ -339,7 +337,7 @@ function setupStage(
 ): CanteenState {
   state.stage = stage;
   state.stageServed = 0;
-  state.pendingStageTransition = null;
+  state.stageArrived = 0;
   state.stations = createEmptyStations();
 
   if (stage === 3) {
@@ -358,26 +356,15 @@ function setupStage(
   state.stageTarget = config.targetServed;
   state.tickets = [null, null, null];
 
-  const initialCount = Math.min(3, config.targetServed);
-  for (let slot = 0; slot < initialCount; slot += 1) {
-    const slotIndex = slot as 0 | 1 | 2;
-    const lifetime = config.ticketLifetimesMs[slotIndex];
-    const order = generateOrder(stage, slotIndex, rng, presetOrders);
-    state.tickets[slotIndex] = {
-      id: state.nextTicketId++,
-      slot: slotIndex,
-      order,
-      tray: [],
-      timeLeftMs: lifetime,
-      maxTimeMs: lifetime,
-    };
-  }
+  state.selectedTicketSlot = null;
+  for (let count = 0; count < config.startWith; count += 1) seatCustomer(state, rng, presetOrders);
+  state.nextArrivalMs = config.arrivalEveryMs;
   state.selectedTicketSlot = 0;
   return setFeedback(
     state,
     stage === 1
-      ? 'Lunch rush! Serve 3 trays. Q/W/E/R/A/S/D make, Space serves.'
-      : 'Double orders! Serve 4 trays. Run stations in parallel.',
+      ? `Lunch rush! Serve ${config.targetServed} trays.`
+      : `Double orders! Serve ${config.targetServed} trays. Cook side by side.`,
     'info',
   );
 }
@@ -388,7 +375,6 @@ function setupStage(
 interface StateMeta {
   rng: () => number;
   presetOrders?: Partial<Record<1 | 2, ItemType[][]>>;
-  spawnCounter: Record<1 | 2, number>;
 }
 
 const stateMeta = new WeakMap<CanteenState, StateMeta>();
@@ -398,37 +384,47 @@ function getMeta(state: CanteenState): StateMeta {
   if (existing) return existing;
   const fallback: StateMeta = {
     rng: Math.random,
-    spawnCounter: { 1: state.nextTicketId, 2: state.nextTicketId },
   };
   stateMeta.set(state, fallback);
   return fallback;
 }
 
-function refillTicketsIfNeeded(state: CanteenState): void {
+/** Puts the next customer in the first free place, if there is one. */
+function seatCustomer(
+  state: CanteenState,
+  rng: () => number,
+  presetOrders?: Partial<Record<1 | 2, ItemType[][]>>,
+): boolean {
+  if (state.stage === 3) return false;
+  const slot = state.tickets.indexOf(null);
+  if (slot === -1) return false;
+  const { ticketLifetimeMs } = STAGE_CONFIGS[state.stage];
+  const wasEmpty = state.tickets.every((ticket) => ticket === null);
+  state.tickets[slot] = {
+    id: state.nextTicketId++,
+    slot: slot as 0 | 1 | 2,
+    order: generateOrder(state.stage, state.stageArrived++, rng, presetOrders),
+    tray: [],
+    timeLeftMs: ticketLifetimeMs,
+    maxTimeMs: ticketLifetimeMs,
+  };
+  if (wasEmpty) state.selectedTicketSlot = slot as 0 | 1 | 2;
+  return true;
+}
+
+function letCustomersIn(state: CanteenState, dtMs: number): void {
   if (state.stage === 3) return;
-  const config = STAGE_CONFIGS[state.stage];
-  const needed = state.stageTarget - state.stageServed;
-  let active = countActiveTickets(state.tickets);
-  const meta = getMeta(state);
+  state.nextArrivalMs = Math.max(0, state.nextArrivalMs - dtMs);
+  // Nobody new joins when the ones here are enough.
+  if (state.nextArrivalMs > 0 || countActiveTickets(state.tickets) >= state.stageTarget - state.stageServed) return;
+  const { rng, presetOrders } = getMeta(state);
+  if (seatCustomer(state, rng, presetOrders)) state.nextArrivalMs = STAGE_CONFIGS[state.stage].arrivalEveryMs;
+}
 
-  for (let slot = 0; slot < 3 && active < Math.min(3, needed); slot += 1) {
-    if (state.tickets[slot] !== null) continue;
-    const spawnIdx = meta.spawnCounter[state.stage]++;
-    const order = generateOrder(state.stage, spawnIdx, meta.rng, meta.presetOrders);
-    state.tickets[slot] = {
-      id: state.nextTicketId++,
-      slot: slot as 0 | 1 | 2,
-      order,
-      tray: [],
-      timeLeftMs: config.refillTicketLifetimeMs,
-      maxTimeMs: config.refillTicketLifetimeMs,
-    };
-    active += 1;
-  }
-
-  if (state.selectedTicketSlot === null || state.tickets[state.selectedTicketSlot] === null) {
-    state.selectedTicketSlot = findFirstActiveSlot(state.tickets);
-  }
+/** After serving, whoever has the least patience is next. */
+function selectMostHurried(state: CanteenState): void {
+  const waiting = state.tickets.filter((ticket) => ticket !== null).sort((a, b) => a.timeLeftMs - b.timeLeftMs);
+  state.selectedTicketSlot = waiting[0]?.slot ?? null;
 }
 
 function completeCurrentStage(state: CanteenState): CanteenState {
@@ -470,6 +466,7 @@ export function createInitialState(options: CreateStateOptions = {}): CanteenSta
     stageDurationMs: 0,
     stageServed: 0,
     stageTarget: 0,
+    stageArrived: 0,
     totalServed: 0,
     totalElapsedMs: 0,
     expiredTickets: 0,
@@ -478,10 +475,10 @@ export function createInitialState(options: CreateStateOptions = {}): CanteenSta
     score: STARTING_SCORE,
     tickets: [null, null, null],
     selectedTicketSlot: null,
+    nextArrivalMs: 0,
     stations: createEmptyStations(),
     boss: createIdleBossState(rng),
     nextTicketId: 1,
-    pendingStageTransition: null,
     lastFeedback: null,
     result: null,
   };
@@ -489,10 +486,6 @@ export function createInitialState(options: CreateStateOptions = {}): CanteenSta
   stateMeta.set(state, {
     rng,
     presetOrders: options.presetOrders,
-    spawnCounter: {
-      1: startStage === 1 ? Math.min(3, STAGE_CONFIGS[1].targetServed) : 0,
-      2: startStage === 2 ? Math.min(3, STAGE_CONFIGS[2].targetServed) : 0,
-    },
   });
 
   setupStage(state, startStage, rng, options.presetOrders);
@@ -630,7 +623,7 @@ export function serveOrGrab(state: CanteenState): CanteenState {
       return completeCurrentStage(state);
     }
 
-    refillTicketsIfNeeded(state);
+    selectMostHurried(state);
     return state;
   }
 
@@ -643,6 +636,7 @@ export function serveOrGrab(state: CanteenState): CanteenState {
 
 function attemptSamosaGrab(state: CanteenState): CanteenState {
   const boss = state.boss;
+  if (boss.waitMs > 0) return state;
   const hit = boss.markerPos >= boss.zoneStart && boss.markerPos <= boss.zoneEnd;
 
   if (hit) {
@@ -650,11 +644,8 @@ function attemptSamosaGrab(state: CanteenState): CanteenState {
     if (checkStageWinCondition(state)) {
       return completeCurrentStage(state);
     }
-    const meta = getMeta(state);
-    const nextZone = createBossZone(boss.playerGrabs, meta.rng);
-    boss.speed = nextZone.speed;
-    boss.zoneStart = nextZone.zoneStart;
-    boss.zoneEnd = nextZone.zoneEnd;
+    boss.waitMs = HIT_WAIT_MS;
+    boss.waitingFor = 'hit';
     return setFeedback(
       state,
       `Nice grab! (${boss.playerGrabs}/${boss.grabsRequired})`,
@@ -663,8 +654,13 @@ function attemptSamosaGrab(state: CanteenState): CanteenState {
   }
 
   state.missedGrabs += 1;
+  boss.waitMs = MISS_WAIT_MS;
+  boss.waitingFor = 'miss';
+  // Never to 0 here: only the clock ends the fight.
+  state.stageTimeLeftMs = Math.max(1, state.stageTimeLeftMs - MISS_COSTS_MS);
+  boss.crowdProgress = crowdProgress(state);
   state.score = computeScore(state.expiredTickets, state.wrongTrays, state.missedGrabs);
-  return setFeedback(state, 'Missed the green zone! (-50)', 'bad');
+  return setFeedback(state, 'Missed! The crowd steps closer. (-50)', 'bad');
 }
 
 /**
@@ -701,7 +697,6 @@ export function stepGame(state: CanteenState, rawDtMs: number): CanteenState {
   }
 
   // Advance ticket timers and expire any that hit 0.
-  let expiredAny = false;
   for (let slot = 0; slot < 3; slot += 1) {
     const ticket = state.tickets[slot];
     if (!ticket) continue;
@@ -710,8 +705,8 @@ export function stepGame(state: CanteenState, rawDtMs: number): CanteenState {
       state.tickets[slot] = null;
       state.expiredTickets += 1;
       state.score = computeScore(state.expiredTickets, state.wrongTrays, state.missedGrabs);
-      expiredAny = true;
       setFeedback(state, `Ticket #${slot + 1} walked out! (-150)`, 'bad');
+      // The player picks the next one, so food in their hand never goes to somebody else.
       if (state.selectedTicketSlot === slot) {
         state.selectedTicketSlot = null;
       }
@@ -723,13 +718,11 @@ export function stepGame(state: CanteenState, rawDtMs: number): CanteenState {
       state,
       'lose',
       'rush',
-      'Three hungry students walked out screaming about khulle paise.',
+      'Three hungry students walked out. The canteen reviews are brutal.',
     );
   }
 
-  if (expiredAny) {
-    refillTicketsIfNeeded(state);
-  }
+  letCustomersIn(state, dtMs);
 
   if (state.stageTimeLeftMs <= 0) {
     // Win check already ran above; double-check for safety.
@@ -747,9 +740,24 @@ export function stepGame(state: CanteenState, rawDtMs: number): CanteenState {
   return state;
 }
 
+const crowdProgress = ({ stageTimeLeftMs, stageDurationMs }: CanteenState): number =>
+  Math.min(1, 1 - stageTimeLeftMs / stageDurationMs);
+
+/** The marker starts again from the left, with a new green zone. */
+function startBossRound(state: CanteenState): void {
+  const { boss } = state;
+  Object.assign(boss, createBossZone(boss.playerGrabs, getMeta(state).rng), { markerPos: 0, markerDir: 1 });
+}
+
 function stepBoss(state: CanteenState, dtMs: number): CanteenState {
   const boss = state.boss;
-  const dtSec = dtMs / 1000;
+  const waited = Math.min(boss.waitMs, dtMs);
+  boss.waitMs -= waited;
+  if (boss.waitingFor && boss.waitMs === 0) {
+    if (boss.waitingFor === 'hit') startBossRound(state);
+    boss.waitingFor = null;
+  }
+  const dtSec = (dtMs - waited) / 1000;
 
   // Slide marker back and forth cleanly across [0, 1].
   let pos = boss.markerPos + boss.markerDir * boss.speed * dtSec;
@@ -766,14 +774,9 @@ function stepBoss(state: CanteenState, dtMs: number): CanteenState {
   boss.markerPos = pos;
   boss.markerDir = dir;
 
-  // Crowd progress fills smoothly over the 45 s boss stage.
-  boss.crowdProgress = Math.min(1, 1 - state.stageTimeLeftMs / state.stageDurationMs);
-  boss.crowdGrabs = Math.min(
-    boss.grabsRequired,
-    Math.floor(boss.crowdProgress * boss.grabsRequired),
-  );
+  boss.crowdProgress = crowdProgress(state);
 
-  if (state.stageTimeLeftMs <= 0 || boss.crowdProgress >= 1) {
+  if (state.stageTimeLeftMs <= 0) {
     if (checkStageWinCondition(state)) {
       return completeCurrentStage(state);
     }
