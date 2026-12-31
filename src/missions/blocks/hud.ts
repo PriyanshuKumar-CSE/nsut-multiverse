@@ -192,7 +192,8 @@ export class Hud {
     const arrow = Math.abs(x - atX) > Math.abs(y - atY) ? (x > atX ? '→' : '←') : y > atY ? '↓' : '↑';
     const words = goal.kind === 'key' ? 'ROOF KEY' : escape.stage === 3 ? 'ROOF' : 'STAIRS UP';
     this.goalTag.say(isShown ? `${words} ${isAway ? `${arrow} ${Math.round(distance(front, escape.player) / 10.5)} m` : shut || '↓'}` : undefined);
-    this.goalTag.setPosition(atX, atY + Math.sin(ms / 200) * 4);
+    const side = this.goalTag.width / 2 + 10; // so that long words stay on the screen
+    this.goalTag.setPosition(Phaser.Math.Clamp(atX, side, SCREEN.width - side), atY + Math.sin(ms / 200) * 4);
     placeLeft(this.objective.say(escape.phase === 'intro' ? undefined : goal.kind === 'key' ? FIND_KEY : `${FLOORS[escape.stage].goal}${shut && `  •  ${shut}`}`), 12);
   }
 
