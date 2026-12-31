@@ -72,6 +72,8 @@ export interface CanteenState {
   score: number;
   tickets: Array<TicketState | null>; // always length 3
   selectedTicketSlot: 0 | 1 | 2 | null;
+  /** The chosen customer walked out, so nobody is chosen until the player chooses. */
+  chosenWalkedOut: boolean;
   /** Until the next customer. It waits at 0 while the counter is full. */
   nextArrivalMs: number;
   stations: Record<ItemType, StationState>;
@@ -132,8 +134,8 @@ export const STATION_DURATION_MS: Record<ItemType, number> = {
 };
 
 export const STAGE_CONFIGS: Record<1 | 2, StageConfig> = {
-  1: { durationMs: 62_000, targetServed: 9, orderSize: 1, startWith: 2, arrivalEveryMs: 5_500, ticketLifetimeMs: 24_000 },
-  2: { durationMs: 78_000, targetServed: 8, orderSize: 2, startWith: 2, arrivalEveryMs: 7_500, ticketLifetimeMs: 30_000 },
+  1: { durationMs: 62_000, targetServed: 9, orderSize: 1, startWith: 2, arrivalEveryMs: 6_000, ticketLifetimeMs: 24_000 },
+  2: { durationMs: 78_000, targetServed: 8, orderSize: 2, startWith: 2, arrivalEveryMs: 8_000, ticketLifetimeMs: 30_000 },
 };
 
 export const STAGE_3_DURATION_MS = 35_000;
@@ -266,10 +268,9 @@ function generateOrder(
   const size = STAGE_CONFIGS[stage].orderSize;
   if (stage === 1 && spawnIndex < 3) {
     // First 3 tickets in Stage 1 draw from the full menu without repeating the exact same starter trio every time.
-    const starterPool: ItemType[] = ['chai', 'momos', 'biscuit', 'maggi', 'cold_coffee', 'patties', 'bread_pakora'];
     const r = Math.max(0, Math.min(0.9999, rng()));
-    const offset = Math.floor(r * starterPool.length);
-    const pick = starterPool[(offset + spawnIndex * 2) % starterPool.length];
+    const offset = Math.floor(r * ITEM_TYPES.length);
+    const pick = ITEM_TYPES[(offset + spawnIndex * 2) % ITEM_TYPES.length];
     if (pick) return [pick];
   }
 
@@ -326,6 +327,7 @@ function setupStage(
   state.stageServed = 0;
   state.stageArrived = 0;
   state.stations = createEmptyStations();
+  state.chosenWalkedOut = false;
 
   if (stage === 3) {
     state.stageDurationMs = STAGE_3_DURATION_MS;
@@ -389,7 +391,7 @@ function seatCustomer(
     timeLeftMs: ticketLifetimeMs,
     maxTimeMs: ticketLifetimeMs,
   };
-  if (wasEmpty) state.selectedTicketSlot = slot as 0 | 1 | 2;
+  if (wasEmpty && !state.chosenWalkedOut) state.selectedTicketSlot = slot as 0 | 1 | 2;
   return true;
 }
 
@@ -456,6 +458,7 @@ export function createInitialState(options: CreateStateOptions = {}): CanteenSta
     score: STARTING_SCORE,
     tickets: [null, null, null],
     selectedTicketSlot: null,
+    chosenWalkedOut: false,
     nextArrivalMs: 0,
     stations: createEmptyStations(),
     boss: createIdleBossState(rng),
@@ -476,6 +479,7 @@ export function selectTicket(state: CanteenState, slot: 0 | 1 | 2): CanteenState
   if (state.status !== 'playing' || state.stage === 3) return state;
   if (state.tickets[slot] === null) return state;
   state.selectedTicketSlot = slot;
+  state.chosenWalkedOut = false;
   return state;
 }
 
@@ -530,7 +534,7 @@ export function useStation(state: CanteenState, item: ItemType): CanteenState {
 
   const station = state.stations[item];
 
-  // Instant station: biscuits
+  // Instant food
   if (station.durationMs === 0) {
     const ticket = getSelectedTicket(state);
     if (!ticket) {
@@ -543,7 +547,7 @@ export function useStation(state: CanteenState, item: ItemType): CanteenState {
     return state;
   }
 
-  // Timed stations: chai / momos
+  // Food that takes time
   if (station.status === 'idle') {
     station.status = 'brewing';
     station.elapsedMs = 0;
@@ -551,7 +555,6 @@ export function useStation(state: CanteenState, item: ItemType): CanteenState {
   }
 
   if (station.status === 'brewing') {
-    const leftSec = Math.max(0.1, (station.durationMs - station.elapsedMs) / 1000).toFixed(1);
     return state;
   }
 
@@ -585,10 +588,6 @@ export function serveOrGrab(state: CanteenState): CanteenState {
     return state;
   }
 
-  if (ticket.tray.length === 0) {
-    return state;
-  }
-
   if (ordersMatch(ticket.order, ticket.tray)) {
     state.stageServed += 1;
     state.totalServed += 1;
@@ -601,6 +600,9 @@ export function serveOrGrab(state: CanteenState): CanteenState {
     selectMostHurried(state);
     return state;
   }
+
+  // Still waiting for more food. This also makes a second press after a good tray harmless.
+  if (!hasWrongTrayItem(ticket.order, ticket.tray)) return state;
 
   // Wrong order: empties tray, timer keeps running, -75 score
   ticket.tray = [];
@@ -679,6 +681,7 @@ export function stepGame(state: CanteenState, rawDtMs: number): CanteenState {
       // The player picks the next one, so food in their hand never goes to somebody else.
       if (state.selectedTicketSlot === slot) {
         state.selectedTicketSlot = null;
+        state.chosenWalkedOut = true;
       }
     }
   }

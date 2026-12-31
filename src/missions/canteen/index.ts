@@ -2,7 +2,7 @@ import type { MissionInfo } from '../../core/mission';
 import { TITLES } from './logic';
 import { CanteenScene } from './scene';
 
-export const canteenMission: MissionInfo = {
+const canteenMission: MissionInfo = {
   id: 'canteen',
   name: 'The Last Samosa',
   status: 'playable',

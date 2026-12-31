@@ -217,7 +217,7 @@ describe('canteen logic', () => {
 
     });
 
-    it('stage 2 wrong/partial order empties tray, costs 75, and keeps timer running', () => {
+    it('stage 2 wrong order empties tray, costs 75, and keeps timer running', () => {
       const state = createInitialState({
         startStage: 2,
         rng: fixedRng(0.5),
@@ -244,6 +244,20 @@ describe('canteen logic', () => {
       // Timer keeps ticking afterwards
       stepGame(state, 2000);
       expect(state.tickets[0]!.timeLeftMs).toBe(beforeTime - 3000);
+    });
+
+    it('a tray that is only half full stays as it is, so a second press on Serve costs nothing', () => {
+      const state = createInitialState({ startStage: 2, presetOrders: { 2: [['biscuit', 'patties'], ['patties', 'chai']] } });
+      selectTicket(state, 1);
+      useStation(state, 'patties');
+      selectTicket(state, 0);
+      useStation(state, 'biscuit');
+      useStation(state, 'patties');
+      serveOrGrab(state);
+      expect(state).toMatchObject({ stageServed: 1, selectedTicketSlot: 1 });
+      serveOrGrab(state);
+      expect(state).toMatchObject({ stageServed: 1, wrongTrays: 0, score: STARTING_SCORE });
+      expect(state.tickets[1]?.tray).toEqual(['patties']);
     });
 
     it('stage 3 counts both edges of the green zone, and nothing past them', () => {
@@ -357,6 +371,33 @@ describe('canteen logic', () => {
       expect(state.wrongTrays).toBe(0);
     });
 
+    it('never get chosen for the player when the only one walks out, whether the next is already there or comes later', () => {
+      for (const nextArrivalMs of [1, 500]) {
+        const state = createInitialState({ rng: fixedRng(0.5), presetOrders: { 1: [['chai'], ['chai'], ['biscuit']] } });
+        state.tickets[1] = null;
+        state.tickets[0]!.timeLeftMs = 1;
+        state.nextArrivalMs = nextArrivalMs;
+        stepGame(state, 1);
+        stepGame(state, 500);
+        const newcomer = state.tickets.find((ticket) => ticket !== null);
+        expect(newcomer?.order).toEqual(['biscuit']);
+        useStation(state, 'biscuit');
+        expect(newcomer?.tray).toEqual([]);
+        selectTicket(state, newcomer!.slot);
+        useStation(state, 'biscuit');
+        expect(newcomer?.tray).toEqual(['biscuit']);
+      }
+    });
+
+    it('are chosen for the player when they come to a counter where everybody was served', () => {
+      const state = createInitialState({ rng: fixedRng(0.5) });
+      state.tickets[1] = null;
+      fulfillTicket(state, 0);
+      expect(state.selectedTicketSlot).toBeNull();
+      stepGame(state, state.nextArrivalMs);
+      expect(state.selectedTicketSlot).toBe(0);
+    });
+
     it('never order the same thing twice', () => {
       let roll = 0;
       const state = createInitialState({ startStage: 2, rng: () => (roll = (roll + 0.137) % 1) });
@@ -384,11 +425,10 @@ describe('canteen logic', () => {
       }
       waitForMarker(state);
 
-      state.stageTimeLeftMs = 0;
-      state.boss.crowdProgress = 1;
+      stepGame(state, state.stageTimeLeftMs - 1);
       state.boss.markerPos = state.boss.zoneStart;
       serveOrGrab(state);
-      stepGame(state, 16);
+      stepGame(state, 1);
 
       expect(state.status).toBe('won');
       expect(state.result?.outcome).toBe('win');
@@ -495,6 +535,7 @@ describe('canteen logic', () => {
       useStation(state, 'chai');
       stepGame(state, STAGE_CONFIGS[1].ticketLifetimeMs);
 
+      expect(state.selectedTicketSlot).toBeNull();
       expect(state.tickets[0]).not.toMatchObject({ order: ['chai'] });
       expect(state.stations.chai.status).toBe('ready');
       expect(state.tickets.flatMap((ticket) => ticket?.tray ?? [])).toEqual([]);

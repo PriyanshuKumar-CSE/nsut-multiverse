@@ -334,13 +334,13 @@ DoodleNet doesn't know samosas, so **a triangle is a samosa**. A dash, or any ob
 
 | Stage | Time | What happens |
 |---|---|---|
-| 1 | 62 s | Serve 9 trays with one item each. A customer comes every 5.5 s. |
-| 2 | 78 s | Serve 8 trays with two items each. A customer comes every 7.5 s. |
+| 1 | 62 s | Serve 9 trays with one item each. A customer comes every 6 s and waits 24 s. |
+| 2 | 78 s | Serve 8 trays with two items each. A customer comes every 8 s and waits 30 s. |
 | 3, boss | 35 s | One samosa left. A marker slides across a bar; press while it's in the green zone. Do it 6 times before the crowd gets there. |
 
 - **Stations:** chai and cold coffee take 3 s, maggi and bread pakora take 4 s, momos take 5 s, and biscuits and patties are instant. Stations can run at the same time.
-- **Customers:** they arrive one at a time, so even a very fast player needs about 100 seconds to win.
-- **Wrong order:** empties that tray while its timer keeps running.
+- **Customers:** two are there at the start and the rest arrive one at a time, so even a very fast player needs about 100 seconds to win.
+- **Wrong order:** serving wrong food empties that tray while its timer keeps running. Serving a tray that isn't full yet does nothing.
 - **A missed grab:** freezes the marker for 0.7 s and takes 1.5 s off the clock, so pressing all the time loses.
 - **Lose if:** 3 customers leave hungry, you miss the serving target, or the crowd gets the samosa.
 - **Score:** start at 1000. Lose 150 per customer who leaves, 75 per wrong tray and 50 per missed grab.

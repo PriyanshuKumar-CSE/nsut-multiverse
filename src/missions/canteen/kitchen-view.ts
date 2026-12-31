@@ -23,7 +23,6 @@ export interface KitchenActions {
 
 /** Stages 1 and 2: three customers, seven stations and the player between them. */
 export class KitchenView {
-  readonly #scene: Phaser.Scene;
   readonly #player: Phaser.GameObjects.Sprite;
   readonly #spots: readonly CustomerSpot[];
   readonly #stations: readonly (readonly [ItemType, StationButton])[];
@@ -33,7 +32,6 @@ export class KitchenView {
   #canServe?: boolean;
 
   constructor(scene: Phaser.Scene, player: Phaser.GameObjects.Sprite, avatar: AvatarId, state: CanteenState, actions: KitchenActions) {
-    this.#scene = scene;
     this.#player = player.setTexture(avatarBack(scene, avatar, { size: PLAYER.size * 2 })).setScale(0.5).setPosition(SLOT_X[0] + PLAYER.right, PLAYER.feet).setDepth(LAYER.player).setFlipX(false);
     this.#spots = SLOT_X.map((x, slot) => new CustomerSpot(scene, slot as Slot, x, () => actions.choose(slot as Slot)));
     this.#worktop = scene.add.image(0, WORKTOP_TOP, worktopPicture(scene)).setOrigin(0).setDepth(LAYER.worktop);
@@ -72,7 +70,6 @@ export class KitchenView {
   }
 
   destroy(): void {
-    this.#scene.tweens.killTweensOf(this.#player);
     for (const spot of this.#spots) spot.destroy();
     for (const [, button] of this.#stations) button.destroy();
     this.#serve.destroy();
