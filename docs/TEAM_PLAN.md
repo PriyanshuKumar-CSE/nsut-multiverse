@@ -373,24 +373,27 @@ DoodleNet doesn't know samosas, so **a triangle is a samosa**. A dash, or any ob
 
 ### 5.6 Blocks – Escape the Attendance Police
 
-**Idea:** The Attendance Police have spotted you. Run through the corridors and don't miss a turn.
+**Idea:** you bunked class, and the Attendance Police are searching Blocks 4, 8A and 5. Sneak up three floors to the roof.
 
-**Controls:** You run automatically. Left/right arrows or swipe to turn. Down arrow or swipe down to duck.
+**Controls:** arrow keys or WASD, or an on-screen thumbstick. Hide in a class, come out again, or take the key (Space or the button). Duck (C or the button).
 
-| Stage | Time | What happens |
+| Stage | Bell | What happens |
 |---|---|---|
-| 1 | 40 s | 6 junctions. Signs show which way is open. |
-| 2 | 40 s | 6 junctions, plus fest banners to duck under. |
-| 3, boss | 45 s | 8 faster junctions with the Attendance Police right behind you, shouting roll numbers. |
+| 1, Class Time | 45 s | Guards patrol with torches. Reach the stairs in Block 5. |
+| 2, Fest Night | 60 s | Five fest banners to duck under. Reach the stairs in Block 4. |
+| 3, Haunted | up to 70 s | Ghosts to duck under. Take the roof key from the lab in Block 5, then run to the roof stairs in Block 8A. |
 
-- **Hearts:** you have 3 for the whole Mission. A wrong turn or a banner hit costs 1, and the Police get closer.
-- **Keep the camera simple:** cut or slide to the next corridor. Rotating it can make people dizzy.
-- **Lose if:** you run out of hearts.
-- **Score:** 400 for winning, plus 200 per heart left.
-- **Card:** The Attendance Police, "Proxy detected." The core also uses this character for raids, so share the art.
-- **Titles:** Attendance Fugitive (win), Proxy Exposed (lost to boss), 74.9% (lost earlier).
-- **Demo stage:** 3
-- **Also test:** a turn pressed slightly early still counts, and one mistake never costs 2 hearts.
+- **Guards:** they chase if you walk into their torchlight, which stops at walls. Now and then one jumps out behind you: "PEECHE DEKH!!"
+- **Hiding:** a teacher puts up with you for 8.5 seconds. If you are thrown out, that room stays shut.
+- **Ducking:** walking into a banner or a ghost holds you for a second and the guards hear it. Guards who are chasing get stuck in them too.
+- **Hearts:** you have 3 for the whole Mission. Each capture costs 1.
+- **Length:** the stairs have gates that open 24, 60 and 94.5 seconds after the start, so rushing never wins in under 100 seconds. If the first floors took long, the last bell rings sooner, so no win is over 150 seconds.
+- **Lose if:** you run out of hearts, or the bell rings.
+- **Score:** 400 for winning, plus 200 per heart left. A loss gives 100 for each stage passed.
+- **Card:** The Attendance Police, "Proxy detected." The core also uses this character for raids.
+- **Titles:** Attendance Fugitive (win), Proxy Exposed (lost on the top floor), 74.9% (lost earlier).
+- **Demo stage:** 3, starting at the locked roof stairs, with one guard and no gate
+- **Also test:** every room and goal can be reached, every ambush can be escaped, and one mistake never costs 2 hearts.
 
 ### 5.7 Society – The Deadline Is Tomorrow
 

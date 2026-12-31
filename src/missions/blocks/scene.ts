@@ -11,7 +11,7 @@ import { HurdleViews } from './hurdle-views';
 import { Hud } from './hud';
 import { interiorOf } from './interior';
 import {
-  DUCK_MS, STAGES, currentGoal, duck, hideOrLeave, newEscape, score, skipIntro, tick, titleFor, type Escape, type Guard, type Push,
+  DUCK_MS, STAGES, currentGoal, duck, hideOrLeave, isGateShut, newEscape, score, skipIntro, tick, titleFor, type Escape, type Guard, type Push,
 } from './logic';
 import { PLAN, distance, inFrontOf, nextSpot, roomNamed, wayTo, type Point } from './map';
 import { makeSmallPictures } from './pictures';
@@ -50,6 +50,8 @@ export class BlocksScene extends MissionScene {
   private player!: Phaser.GameObjects.Sprite;
   private key!: Phaser.GameObjects.Image;
   private marks!: Phaser.GameObjects.Graphics;
+  /** False until the player lets go, so that a key held since the last floor doesn't close the next card. */
+  private canSkip!: boolean;
   private drawRoof?: (ms: number) => void;
 
   // These only count while the Mission is running.
@@ -125,7 +127,9 @@ export class BlocksScene extends MissionScene {
   private ease(seconds: number): void {
     const { x, y } = this.direction();
     // Setting off closes the card.
-    if (Math.hypot(x, y) > 0.4) this.escape = skipIntro(this.escape);
+    const isSettingOff = Math.hypot(x, y) > 0.4;
+    if (!isSettingOff) this.canSkip = true;
+    else if (this.canSkip) this.escape = skipIntro(this.escape);
     const { phase, hidingIn } = this.escape;
     const canWalk = phase === 'sneaking' && !hidingIn;
     this.push = canWalk ? closer(this.push, { x, y }, seconds * QUICKNESS) : { x: 0, y: 0 };
@@ -146,6 +150,7 @@ export class BlocksScene extends MissionScene {
       this.effects.sparkle(interiorOf(next.hidingIn!).seat);
     }
     if (next.hidingIn !== before.hidingIn) this.useDoor(before);
+    if (isGateShut(before) && !isGateShut(next)) this.sounds.good();
     if (next.duckMs > before.duckMs) this.sounds.duck();
     if (next.ducked > before.ducked) this.praiseDuck();
     if (next.stuckMs > before.stuckMs) this.getStuck();
@@ -230,6 +235,7 @@ export class BlocksScene extends MissionScene {
     const { stage, player } = this.escape;
     const { floor } = STAGES[stage];
     this.floorAt = this.ms;
+    this.canSkip = false;
     this.newsAt = -Infinity;
     this.push = this.ahead = { x: 0, y: 0 };
     this.building.showFloor(floor, player);

@@ -29,14 +29,20 @@ export const INTRO_MS = 4000;
 const SHORTEST_INTRO_MS = 900;
 const CAUGHT_MS = 2000;
 export const ROOF_MS = 5500;
+/** Every win lasts between these. The gates see to the first, and the bell on the last floor to the second. */
+const SHORTEST_WIN_MS = 100_000;
+export const LONGEST_WIN_MS = 150_000;
+/** The screen freezes for a moment at each scare, and the rules don't see that. */
+const FREEZES_MS = 1500;
+
 /** After being caught, nobody notices the player for this long. */
 const GRACE_MS = 3000;
 
 /** Units each second. */
-const PLAYER_SPEED = 102;
+const PLAYER_SPEED = 110;
 const PATROL_SPEED = 58;
-const CHASE_SPEED = 108;
-const AMBUSH_SPEED = 122;
+const CHASE_SPEED = 116;
+const AMBUSH_SPEED = 130;
 export const PLAYER_RADIUS = 5;
 
 /** What a guard can see: this far, and this much to each side. */
@@ -45,7 +51,7 @@ export const SIGHT = { far: 115, side: 0.5 } as const;
 const REACH = 13;
 /** A guard who sees the player is surprised for a moment first. */
 const ALERT_MS = 500;
-const SEARCH_MS = 1800;
+const SEARCH_MS = 1300;
 /** Guards look around at each end of their patrol. */
 const PAUSE_MS = 900;
 const TURN_SPEED = 5;
@@ -82,8 +88,10 @@ export const STAGES: Record<Stage, {
   readonly floor: Floor;
   readonly start: Point;
   readonly goals: readonly Goal[];
-  /** The bell rings after this, and the player loses. */
+  /** The bell rings after this, and the player loses. It can ring sooner on the last floor, if the others took long. */
   readonly limitMs: number;
+  /** The gate at the stairs opens this long after the whole Escape began, so only those who rush have to wait. */
+  readonly gateOpensAtMs: number;
   /** Each guard walks to the end of their list and back. */
   readonly patrols: readonly (readonly Point[])[];
   /** A guard jumps out after the player has walked about this far. */
@@ -95,7 +103,8 @@ export const STAGES: Record<Stage, {
     floor: 0,
     start: { x: 543, y: 785 },
     goals: [{ kind: 'stairs', room: '5-STAIRS-NW' }],
-    limitMs: 60_000,
+    limitMs: 45_000,
+    gateOpensAtMs: 24_000,
     patrols: [
       [at('4', 'courtyardTop'), at('4', 'courtyardBottom')],
       [in8A.west, in8A.east],
@@ -107,7 +116,8 @@ export const STAGES: Record<Stage, {
     floor: 1,
     start: inFrontOf(roomNamed('5-STAIRS-NW')),
     goals: [{ kind: 'stairs', room: '4-STAIRS-SE' }],
-    limitMs: 75_000,
+    limitMs: 60_000,
+    gateOpensAtMs: 60_000,
     patrols: [
       [at('5', 'rightWingBottom'), at('5', 'rightWingTop')],
       [in8A.west, in8A.east],
@@ -120,7 +130,8 @@ export const STAGES: Record<Stage, {
     floor: 2,
     start: inFrontOf(roomNamed('4-STAIRS-SE')),
     goals: [{ kind: 'key', room: '5-LAB-E' }, { kind: 'stairs', room: '8A-STAIRS-UP-E' }],
-    limitMs: 75_000,
+    limitMs: 70_000,
+    gateOpensAtMs: SHORTEST_WIN_MS - ROOF_MS,
     patrols: [
       [in8A.west, in8A.east],
       [at('5', 'rightWingBottom'), at('5', 'rightWingMiddle')],
@@ -129,6 +140,17 @@ export const STAGES: Record<Stage, {
     ghosts: GHOST_ROUTES,
   },
 };
+
+/** In Demo Mode the last floor is over in about 30 seconds. It starts at the locked roof stairs, beside Block 5. */
+export const DEMO = {
+  start: { x: 1000, y: 470 },
+  limitMs: 45_000,
+  patrols: [[at('5', 'rightWingBottom'), at('5', 'rightWingMiddle')]],
+  ambushes: [230],
+} as const;
+
+const planOf = ({ stage, oneStageOnly }: Pick<Escape, 'stage' | 'oneStageOnly'>) =>
+  oneStageOnly && stage === 3 ? { ...STAGES[stage], ...DEMO } : STAGES[stage];
 
 export interface Guard {
   readonly id: number;
@@ -158,6 +180,8 @@ export interface Escape {
   readonly phase: 'intro' | 'sneaking' | 'caught' | 'roof';
   /** Milliseconds since this phase began. */
   readonly phaseMs: number;
+  /** Milliseconds since the whole Escape began, with the cards. */
+  readonly totalMs: number;
   /** Until the bell. */
   readonly msLeft: number;
   /** Carries through all three stages. */
@@ -205,6 +229,7 @@ export function newEscape(stage: Stage, oneStageOnly: boolean, random: Random): 
       status: 'playing',
       stagesPassed: 0,
       hearts: FULL_HEARTS,
+      totalMs: 0,
       nextGuardId: 0,
       random,
     },
@@ -212,17 +237,17 @@ export function newEscape(stage: Stage, oneStageOnly: boolean, random: Random): 
   );
 }
 
-type BetweenStages = Pick<Escape, 'oneStageOnly' | 'status' | 'stagesPassed' | 'hearts' | 'nextGuardId' | 'random'>;
+type BetweenStages = Pick<Escape, 'oneStageOnly' | 'status' | 'stagesPassed' | 'hearts' | 'totalMs' | 'nextGuardId' | 'random'>;
 
 function startStage(between: BetweenStages, stage: Stage): Escape {
-  const { start, limitMs, patrols, ambushes } = STAGES[stage];
+  const { start, limitMs, patrols, ambushes } = planOf({ ...between, stage });
   const { random } = between;
   return {
     ...between,
     stage,
     phase: 'intro',
     phaseMs: 0,
-    msLeft: limitMs,
+    msLeft: stage === 3 ? Math.min(limitMs, timeForLastFloor(between)) : limitMs,
     player: start,
     trail: [start],
     walked: 0,
@@ -239,6 +264,10 @@ function startStage(between: BetweenStages, stage: Stage): Escape {
     nextGuardId: between.nextGuardId + patrols.length,
   };
 }
+
+/** What is left of the longest win, after the card, the roof, and every capture that the player could still come back from. */
+const timeForLastFloor = ({ totalMs, hearts }: BetweenStages): number =>
+  LONGEST_WIN_MS - totalMs - FREEZES_MS - INTRO_MS - ROOF_MS - CAUGHT_MS * (hearts - 1);
 
 /** Starts somewhere along the first part of the route, so that no two attempts are the same, but never near the player. */
 function newPatrol(route: readonly Point[], id: number, player: Point, random: Random): Guard {
@@ -277,7 +306,7 @@ export function tick(escape: Escape, ms: number, push: Push = { x: 0, y: 0 }): E
 
 function step(escape: Escape, ms: number, push: Push): Escape {
   if (escape.status !== 'playing') return escape;
-  const after = { ...escape, phaseMs: escape.phaseMs + ms };
+  const after = { ...escape, phaseMs: escape.phaseMs + ms, totalMs: escape.totalMs + ms };
   if (escape.phase === 'intro') return after.phaseMs < INTRO_MS ? after : startPhase(after, 'sneaking');
   if (escape.phase === 'roof') return after.phaseMs < ROOF_MS ? after : { ...after, status: 'won' };
   if (escape.phase === 'caught') return after.phaseMs < CAUGHT_MS ? after : carryOn(after);
@@ -297,7 +326,7 @@ function sneak(escape: Escape, ms: number, push: Push): Escape {
   let now: Escape = {
     ...escape,
     msLeft: escape.msLeft - ms,
-    graceMs: Math.max(0, escape.graceMs - ms),
+    graceMs: graceAfter(escape, ms),
     duckMs: Math.max(0, escape.duckMs - ms),
     stuckMs: Math.max(0, escape.stuckMs - ms),
   };
@@ -308,6 +337,13 @@ function sneak(escape: Escape, ms: number, push: Push): Escape {
   now = moveGuards(maybeAmbush(haunt(now, ms)), ms);
   if (isCaught(now)) return loseHeart(now);
   return now.msLeft > 0 ? now : { ...now, msLeft: 0, status: 'lost' };
+}
+
+/** Never runs out while a guard still stands over the player, so that one mistake can't cost 2 hearts. */
+function graceAfter({ graceMs, guards, player }: Escape, ms: number): number {
+  if (graceMs === 0) return 0;
+  const isCrowded = guards.some((guard) => distance(guard, player) < REACH + 2);
+  return Math.max(isCrowded ? 1 : 0, graceMs - ms);
 }
 
 // ---- The player ----
@@ -411,6 +447,12 @@ const along = (from: Point, angle: number, far: number): Point => ({
   y: from.y + Math.sin(angle) * far,
 });
 
+/** Whether this is the room with the key that the player still needs. */
+export function hasKey(escape: Escape, room: string): boolean {
+  const goal = currentGoal(escape);
+  return goal.kind === 'key' && goal.room === room;
+}
+
 /** The room the player could hide in right now, if any. */
 export function roomNearby(escape: Escape): HidingRoom | undefined {
   const { phase, player, hidingIn } = escape;
@@ -434,8 +476,7 @@ export function hideOrLeave(escape: Escape): Escape {
   if (!room) return escape;
 
   const hidden = { ...escape, hidingIn: room.id, player: inFrontOf(room), duckMs: 0 };
-  const goal = currentGoal(escape);
-  if (goal.kind !== 'key' || goal.room !== room.id) return hidden;
+  if (!hasKey(escape, room.id)) return hidden;
   return tell({ ...hidden, goalIndex: escape.goalIndex + 1 }, 'You found the ROOF KEY! Now run to the stairs in Block 8A.');
 }
 
@@ -461,9 +502,14 @@ function tell(escape: Escape, line: string): Escape {
   return { ...escape, news: { line, number: (escape.news?.number ?? 0) + 1 } };
 }
 
+/** How long until the gate at the stairs opens. Demo Mode has no gate. */
+export const gateMsLeft = ({ stage, oneStageOnly, totalMs }: Escape): number =>
+  oneStageOnly ? 0 : Math.max(0, STAGES[stage].gateOpensAtMs - totalMs);
+export const isGateShut = (escape: Escape): boolean => gateMsLeft(escape) > 0;
+
 function isAtStairs(escape: Escape): boolean {
   const goal = currentGoal(escape);
-  if (goal.kind !== 'stairs' || escape.hidingIn) return false;
+  if (goal.kind !== 'stairs' || escape.hidingIn || isGateShut(escape)) return false;
   return distance(escape.player, inFrontOf(roomNamed(goal.room))) < 14;
 }
 
@@ -572,8 +618,8 @@ const afterSearch = ({ kind }: Guard): Guard['mode'] => (kind === 'ambush' ? 'le
 const setMode = (guard: Guard, mode: Guard['mode']): Guard => ({ ...guard, mode, modeMs: 0 });
 
 /** The first guards in each stage are its patrols, in order. */
-function routeOf({ stage, guards }: Escape, guard: Guard): readonly Point[] {
-  return STAGES[stage].patrols[guard.id - guards[0]!.id]!;
+function routeOf(escape: Escape, guard: Guard): readonly Point[] {
+  return planOf(escape).patrols[guard.id - escape.guards[0]!.id]!;
 }
 
 function patrol(escape: Escape, guard: Guard, seconds: number): Guard {

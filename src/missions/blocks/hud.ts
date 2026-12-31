@@ -7,7 +7,7 @@ import { Tag } from '../../core/tag';
 import { SLANT, addText } from '../../core/text';
 import { DEPTH, SCALE } from './building-view';
 import { interiorOf } from './interior';
-import { FULL_HEARTS, INTRO_MS, PATIENCE_MS, STAGES, currentGoal, patienceOf, roomNearby, type Escape } from './logic';
+import { FULL_HEARTS, INTRO_MS, PATIENCE_MS, STAGES, currentGoal, gateMsLeft, hasKey, patienceOf, roomNearby, type Escape } from './logic';
 import { distance, inFrontOf, roomNamed, type Point } from './map';
 import { MINIMAP, makeMinimap } from './pictures';
 
@@ -147,8 +147,10 @@ export class Hud {
 
   private drawButton(escape: Escape): void {
     const { phase, hidingIn } = escape;
-    const isReady = hidingIn !== undefined || roomNearby(escape) !== undefined;
-    this.button.setVisible(phase === 'sneaking').setAlpha(isReady ? 1 : 0.45).setLabel(hidingIn ? 'Leave [Space]' : 'Hide [Space]');
+    const nearby = roomNearby(escape);
+    const isReady = hidingIn !== undefined || nearby !== undefined;
+    const words = hidingIn ? 'Leave' : nearby && hasKey(escape, nearby.id) ? 'Take' : 'Hide';
+    this.button.setVisible(phase === 'sneaking').setAlpha(isReady ? 1 : 0.45).setLabel(`${words} [Space]`);
     const { banners, ghosts } = STAGES[escape.stage];
     this.duckButton.setVisible(phase === 'sneaking' && !hidingIn && (banners ?? ghosts) !== undefined).setAlpha(escape.duckMs > 0 || escape.stuckMs > 0 ? 0.5 : 1);
   }
@@ -157,7 +159,7 @@ export class Hud {
     const { hidingIn } = escape;
     const bounce = Math.sin(ms / 130) * 3;
     const nearby = roomNearby(escape);
-    this.doorTag.say(nearby ? 'HIDE HERE' : undefined);
+    this.doorTag.say(nearby && (hasKey(escape, nearby.id) ? 'TAKE THE KEY' : 'HIDE HERE'));
     if (nearby) this.doorTag.setPosition(nearby.door.x * SCALE, nearby.door.y * SCALE - 72 + bounce);
 
     this.bar.clear();
@@ -181,16 +183,23 @@ export class Hud {
   private drawGoal(escape: Escape, ms: number): void {
     const goal = currentGoal(escape);
     const front = inFrontOf(roomNamed(goal.room));
-    const isShown = escape.phase === 'sneaking' && !escape.hidingIn && distance(front, escape.player) > 26;
+    const shut = this.shutFor(escape);
+    const isShown = escape.phase === 'sneaking' && !escape.hidingIn && (shut !== '' || distance(front, escape.player) > 26);
     const { scrollX, scrollY } = this.scene.cameras.main;
     const [x, y] = [front.x * SCALE - scrollX, front.y * SCALE - scrollY - 62];
     const [atX, atY] = [Phaser.Math.Clamp(x, 84, SCREEN.width - 84), Phaser.Math.Clamp(y, 186, 424)];
     const isAway = atX !== x || atY !== y;
     const arrow = Math.abs(x - atX) > Math.abs(y - atY) ? (x > atX ? '→' : '←') : y > atY ? '↓' : '↑';
     const words = goal.kind === 'key' ? 'ROOF KEY' : escape.stage === 3 ? 'ROOF' : 'STAIRS UP';
-    this.goalTag.say(isShown ? `${words} ${isAway ? `${arrow} ${Math.round(distance(front, escape.player) / 10.5)} m` : '↓'}` : undefined);
+    this.goalTag.say(isShown ? `${words} ${isAway ? `${arrow} ${Math.round(distance(front, escape.player) / 10.5)} m` : shut || '↓'}` : undefined);
     this.goalTag.setPosition(atX, atY + Math.sin(ms / 200) * 4);
-    placeLeft(this.objective.say(escape.phase === 'intro' ? undefined : goal.kind === 'key' ? FIND_KEY : FLOORS[escape.stage].goal), 12);
+    placeLeft(this.objective.say(escape.phase === 'intro' ? undefined : goal.kind === 'key' ? FIND_KEY : `${FLOORS[escape.stage].goal}${shut && `  •  ${shut}`}`), 12);
+  }
+
+  /** Such as "OPENS IN 8 s", while the gate at the stairs is shut. */
+  private shutFor(escape: Escape): string {
+    const seconds = Math.ceil(gateMsLeft(escape) / 1000);
+    return currentGoal(escape).kind === 'stairs' && seconds > 0 ? `OPENS IN ${seconds} s` : '';
   }
 }
 

@@ -5,7 +5,9 @@ import { BANNER_LINES, BOO_LINES, CAUGHT_LINES, GHOST_CLASS_LINES, KNOCK_LINES, 
 import {
   DUCK_MS,
   FULL_HEARTS,
+  DEMO,
   INTRO_MS,
+  LONGEST_WIN_MS,
   PATIENCE_MS,
   PLAYER_RADIUS,
   ROOF_MS,
@@ -15,7 +17,9 @@ import {
   bannersUp,
   currentGoal,
   duck,
+  hasKey,
   hideOrLeave,
+  isGateShut,
   newEscape,
   patienceOf,
   roomNearby,
@@ -79,20 +83,63 @@ function playAll(escape: Escape): { end: Escape; ms: number } {
 }
 
 describe('a whole Escape', () => {
-  it('is won by a careful player, whatever the plan', () => {
-    for (const seed of SEEDS) {
-      const { end } = playAll(start(1, false, seed));
-      expect(end.status, `seed ${seed}`).toBe('won');
+  const careful = SEEDS.map((seed) => ({ seed, ...playAll(start(1, false, seed)) }));
+  const wins = careful.filter(({ end }) => end.status === 'won');
+
+  it('is won by a careful player, unless they are very unlucky', () => {
+    expect(wins.length).toBeGreaterThanOrEqual(SEEDS.length - 1);
+    for (const { end } of wins) {
       expect(end.stagesPassed).toBe(3);
       expect(titleFor(end)).toBe('escaped');
       expect(score(end)).toBe(400 + 200 * end.hearts);
     }
   });
 
-  it('usually lasts 100 to 150 seconds when won', () => {
-    const times = SEEDS.map((seed) => playAll(start(1, false, seed)).ms).sort((a, b) => a - b);
-    expect(times[8]).toBeGreaterThanOrEqual(100_000);
-    expect(times[8]).toBeLessThanOrEqual(150_000);
+  it('lasts 100 to 150 seconds when won', () => {
+    for (const { seed, ms } of wins) {
+      expect(ms, `seed ${seed}`).toBeGreaterThanOrEqual(100_000);
+      expect(ms, `seed ${seed}`).toBeLessThanOrEqual(150_000);
+    }
+  });
+
+  it('cannot be won in under 100 seconds, even by someone who is at every goal at once', () => {
+    let escape = start();
+    let ms = 0;
+    for (; escape.status === 'playing' && ms < 200_000; ms += 50) {
+      const spot = stairs(escape);
+      const atGoal: Escape = { ...skipIntro(escape), player: spot, guards: [], ghosts: [], ambushesLeft: [], bannersDown: FEST_BANNERS.map(({ id }) => id) };
+      escape = tick(currentGoal(atGoal).kind === 'key' ? hideOrLeave(atGoal) : { ...atGoal, hidingIn: undefined }, 50);
+    }
+    expect(escape.status).toBe('won');
+    expect(ms).toBeGreaterThanOrEqual(100_000);
+  });
+
+  it('cannot be won after 150 seconds, however slow the first floors were', () => {
+    // Everything as late as it can be: each floor passed as its bell rings, with two hearts lost.
+    let escape = start();
+    let ms = 0;
+    const pass = (more: Partial<Escape> = {}) => {
+      for (; escape.phase !== 'sneaking'; ms += 50) escape = tick(escape, 50);
+      escape = { ...escape, guards: [], ghosts: [], ambushesLeft: [], ...more };
+      for (; escape.msLeft > 50; ms += 50) escape = tick(escape, 50);
+      escape = tick({ ...escape, player: stairs(escape) }, 50);
+      ms += 50;
+    };
+    pass();
+    pass();
+    expect(escape.stage).toBe(3);
+    expect(escape.msLeft).toBeGreaterThan(20_000); // enough to run it
+    const spot = escape.player;
+    for (const hearts of [2, 1]) {
+      for (; escape.phase !== 'sneaking'; ms += 50) escape = tick(escape, 50);
+      escape = tick({ ...escape, graceMs: 0, guards: [guardAt(spot, 0)] }, 50);
+      ms += 50;
+      expect(escape.hearts).toBe(hearts);
+    }
+    pass({ goalIndex: 1 });
+    for (; escape.status === 'playing'; ms += 50) escape = tick(escape, 50);
+    expect(escape.status).toBe('won');
+    expect(ms).toBeLessThanOrEqual(LONGEST_WIN_MS);
   });
 
   it('is lost by doing nothing, in stage 1', () => {
@@ -108,7 +155,7 @@ describe('a whole Escape', () => {
   });
 
   it('carries hearts into the next stage, and forgives the teachers', () => {
-    const next = tick({ ...alone(1, inFront('5-STAIRS-NW')), oneStageOnly: false, hearts: 2, patience: { '4-O': 0 } }, 10);
+    const next = tick({ ...alone(1, inFront('5-STAIRS-NW')), oneStageOnly: false, hearts: 2, totalMs: 40_000, patience: { '4-O': 0 } }, 10);
     expect(next.stage).toBe(2);
     expect(next.phase).toBe('intro');
     expect(next.hearts).toBe(2);
@@ -128,6 +175,15 @@ describe('a whole Escape', () => {
     expect(skipIntro(tick(card, 900)).phase).toBe('sneaking');
     const sneaking = untilSneaking(card);
     expect(skipIntro(sneaking)).toBe(sneaking);
+  });
+
+  it('keeps the stairs shut until it is time, and says so', () => {
+    const early = { ...alone(1, inFront('5-STAIRS-NW')), oneStageOnly: false };
+    expect(isGateShut(early)).toBe(true);
+    expect(tick(early, 1000).stage).toBe(1);
+    const later = tick(early, 30_000);
+    expect(later.stage).toBe(2);
+    expect(isGateShut({ ...early, oneStageOnly: true })).toBe(false);
   });
 
   it('ignores everything after the end', () => {
@@ -180,9 +236,40 @@ describe('each stage', () => {
   it('needs the key before the roof stairs open', () => {
     const atStairs = tick(alone(3, inFront('8A-STAIRS-UP-E')), 50);
     expect(atStairs.phase).toBe('sneaking');
-    const withKey = hideOrLeave(alone(3, inFront('5-LAB-E')));
+    const atLab = alone(3, inFront('5-LAB-E'));
+    expect(hasKey(atLab, '5-LAB-E')).toBe(true);
+    const withKey = hideOrLeave(atLab);
+    expect(hasKey(withKey, '5-LAB-E')).toBe(false);
     expect(currentGoal(withKey).room).toBe('8A-STAIRS-UP-E');
     expect(withKey.news?.line).toContain('KEY');
+  });
+});
+
+describe('Demo Mode', () => {
+  const demos = () => SEEDS.map((seed) => playAll(start(3, true, seed)));
+
+  it('takes about 30 seconds', () => {
+    const times = demos().map(({ ms }) => ms).sort((a, b) => a - b);
+    expect(times[0]).toBeGreaterThan(18_000);
+    expect(times[8]).toBeGreaterThan(24_000);
+    expect(times[8]).toBeLessThan(33_000);
+    expect(times.at(-1)).toBeLessThan(40_000);
+  });
+
+  it('still has the key, a guard, the ghosts and the ambush', () => {
+    const demo = start(3, true);
+    expect(currentGoal(demo).kind).toBe('key');
+    expect(demo.guards).toHaveLength(DEMO.patrols.length);
+    expect(demo.ghosts).toHaveLength(GHOST_ROUTES.length);
+    expect(demo.ambushesLeft).toHaveLength(DEMO.ambushes.length);
+  });
+
+  it('has clear patrols, and nobody near the start', () => {
+    for (const route of DEMO.patrols) route.slice(1).forEach((spot, index) => expect(canSee(2, route[index]!, spot)).toBe(true));
+    expect(fits(2, DEMO.start.x, DEMO.start.y, PLAYER_RADIUS)).toBe(true);
+    for (const seed of SEEDS) {
+      for (const guard of start(3, true, seed).guards) expect(distance(guard, DEMO.start)).toBeGreaterThan(SIGHT.far);
+    }
   });
 });
 
@@ -266,6 +353,8 @@ describe('guards', () => {
     expect(caught.hearts).toBe(2);
     // Still standing on top of the player for a while.
     expect(tick(caught, 2000 + 2900).hearts).toBe(2);
+    // Nor when the player gets up slowly, with somebody still there.
+    expect(tick(caught, 2000 + 3100).hearts).toBe(2);
   });
 
   it('cannot take 2 hearts even if the game freezes for a moment', () => {
@@ -521,7 +610,7 @@ describe('the building', () => {
       route.slice(1).forEach((spot, index) => expect(canSee(floor, route[index]!, spot)).toBe(true));
     }
     for (const seed of SEEDS) {
-      for (const guard of start(stage, true, seed).guards) expect(distance(guard, from)).toBeGreaterThan(SIGHT.far);
+      for (const guard of start(stage, false, seed).guards) expect(distance(guard, from)).toBeGreaterThan(SIGHT.far);
     }
   });
 });

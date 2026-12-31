@@ -12,6 +12,7 @@ interface BannerView {
   readonly banner: Banner;
   readonly picture: Phaser.GameObjects.Image;
   readonly y: number;
+  isFalling: boolean;
 }
 interface GhostView {
   readonly body: Phaser.GameObjects.Image;
@@ -38,7 +39,7 @@ export class HurdleViews {
     }
     this.banners = (STAGES[stage].banners ?? []).map((banner, index) => {
       const { name, x, y } = bannerPicture(this.scene, banner, index, SCALE);
-      return { banner, y: y * SCALE, picture: this.scene.add.image(x * SCALE, y * SCALE, name).setOrigin(0) };
+      return { banner, y: y * SCALE, isFalling: false, picture: this.scene.add.image(x * SCALE, y * SCALE, name).setOrigin(0) };
     });
     this.ghosts = ghosts.map(() => ({
       halo: this.scene.add.image(0, 0, 'blocks-halo').setDepth(DEPTH.weather + 2),
@@ -56,9 +57,11 @@ export class HurdleViews {
   draw(escape: Escape, ms: number, seconds: number, people: readonly Point[]): void {
     const { player, phase, hidingIn, duckMs, ghosts } = escape;
     const hanging = bannersUp(escape);
-    for (const { banner, picture, y } of this.banners) {
+    for (const view of this.banners) {
+      const { banner, picture, y } = view;
       const isUp = hanging.includes(banner);
-      if (!isUp && picture.alpha === 1) {
+      if (!isUp && !view.isFalling) {
+        view.isFalling = true; // only once, or it would start again on every frame
         this.scene.tweens.killTweensOf(picture);
         this.scene.tweens.add({ targets: picture, y: y + 40, scaleY: 0.4, alpha: 0, duration: 420, ease: 'Sine.easeIn' });
       }
