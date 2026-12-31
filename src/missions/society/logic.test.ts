@@ -1,5 +1,5 @@
 ﻿import { expect, it } from 'vitest';
-import { advance, duration, inbox, label, resolve, score, whack } from './logic';
+import { SWAP_GRACE_MS, advance, duration, inbox, label, resolve, score, whack } from './logic';
 
 it('wins all three stages with perfect play and loses when idle', () => {
   for (const play of [true, false]) {
@@ -74,6 +74,27 @@ it('blocks input during calls and big tasks take three hits', () => {
   s.unread = 0;
   whack(s, 0);
   expect(s.unread).toBe(0);
+});
+it('ignores a tap meant for a message that was just replaced', () => {
+  const s = inbox(3);
+  // Hole 0 holds the oldest message on a full board, and the fourth to arrive is IMPORTANT.
+  s.slots = Array.from({ length: 9 }, (_, i) => ({ kind: 'spam', taps: 1, club: 0, serial: i - 9 }));
+  s.serial = 3;
+  advance(s, 1);
+  expect(s.slots[0]?.kind).toBe('important');
+  advance(s, SWAP_GRACE_MS - 1);
+  whack(s, 0);
+  expect(s).toMatchObject({ unread: 21, spam: 0 });
+  expect(s.slots[0]?.kind).toBe('important');
+  advance(s, 1);
+  whack(s, 0);
+  expect(s.unread).toBe(31);
+});
+it('counts a tap at once on a message in an empty hole', () => {
+  const s = inbox(3);
+  advance(s, 1, () => 0);
+  whack(s, 0);
+  expect(s.spam).toBe(1);
 });
 it('bounds score and deducts ten per unread', () => {
   expect([-1, 0, 20, 99, 110].map(score)).toEqual([1000, 1000, 800, 10, 0]);

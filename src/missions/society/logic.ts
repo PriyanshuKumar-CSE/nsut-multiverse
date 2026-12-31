@@ -2,8 +2,10 @@
 
 export const duration = { 1: 40000, 2: 45000, 3: 45000 };
 export const goal = 30;
+/** How long a message that replaced another one ignores taps, because they were meant for the old one. */
+export const SWAP_GRACE_MS = 500;
 export const clubs = ['Byte Brigade', 'Patch Patrol', 'Wire Wizards', 'Mic Check', 'Puzzle Pack'];
-export type Task = { kind: 'task' | 'big' | 'spam' | 'important'; taps: number; club: number; serial: number };
+export type Task = { kind: 'task' | 'big' | 'spam' | 'important'; taps: number; club: number; serial: number; ignoresTapsUntil?: number };
 export interface Inbox {
   stage: Stage;
   unread: number;
@@ -52,7 +54,13 @@ function arrive(s: Inbox, random: () => number) {
   const index = free.length ? free[Math.floor(random() * free.length)]! : oldest;
   const n = ++s.serial;
   const kind = s.stage === 3 ? (n % 4 === 0 ? 'important' : 'spam') : n % 4 === 0 ? 'big' : 'task';
-  s.slots[index] = { kind, taps: kind === 'big' ? 3 : 1, club: (n - 1) % clubs.length, serial: n };
+  s.slots[index] = {
+    kind,
+    taps: kind === 'big' ? 3 : 1,
+    club: (n - 1) % clubs.length,
+    serial: n,
+    ignoresTapsUntil: free.length ? 0 : s.elapsed + SWAP_GRACE_MS,
+  };
   s.unread++;
   if (s.stage === 2 && n % 8 === 0) s.call = true;
 }
@@ -72,6 +80,7 @@ export function whack(s: Inbox, index: number) {
   }
   const task = s.slots[index];
   if (!task) return 'Missed! Blame campus Wi-Fi.';
+  if (s.elapsed < (task.ignoresTapsUntil ?? 0)) return 'New message! Look again.';
   if (--task.taps > 0) return task.taps + ' more to finish the poster!';
   s.slots[index] = null;
   if (task.kind === 'important') {
