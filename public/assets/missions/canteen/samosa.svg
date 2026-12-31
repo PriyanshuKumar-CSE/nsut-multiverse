@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Plate shadow -->
+  <ellipse cx="64" cy="96" rx="52" ry="18" fill="#D4BE9E"/>
+  <!-- Simple cream paper plate -->
+  <ellipse cx="64" cy="90" rx="51" ry="19" fill="#FFF8EE"/>
+  <ellipse cx="64" cy="88" rx="39" ry="13" fill="none" stroke="#D9C6AE" stroke-width="2" stroke-dasharray="4 3"/>
+  <!-- Tiny chutney dots on plate -->
+  <ellipse cx="95" cy="89" rx="8" ry="4.5" fill="#6B9B5E"/>
+  <ellipse cx="32" cy="91" rx="7" ry="4" fill="#B84336"/>
+  <!-- Samosa shaded side -->
+  <path d="M62 24 L98 84 Q78 96 58 88 L62 24 Z" fill="#AD6222"/>
+  <!-- Samosa crisp golden-brown front -->
+  <path d="M62 24 L27 81 Q44 96 72 90 L62 24 Z" fill="#D68635"/>
+  <!-- Soft warm highlight -->
+  <path d="M58 34 L36 76 Q47 85 62 82 Z" fill="#E8A858"/>
+  <!-- Folded crispy crust ridge -->
+  <path d="M30 79 Q51 92 94 82" fill="none" stroke="#7A4216" stroke-width="3" stroke-linecap="round"/>
+  <!-- Little golden-brown blister marks -->
+  <circle cx="51" cy="60" r="3" fill="#9A531C" opacity="0.65"/>
+  <circle cx="44" cy="72" r="2.5" fill="#9A531C" opacity="0.6"/>
+  <circle cx="60" cy="71" r="2.8" fill="#9A531C" opacity="0.65"/>
+  <circle cx="76" cy="73" r="2.5" fill="#7A4216" opacity="0.55"/>
+</svg>

@@ -1,7 +1,8 @@
 import type Phaser from 'phaser';
-import { AVATAR, avatarPicture, type Step } from '../../core/avatar-art';
+import type { Step } from '../../core/avatar-art';
+import { avatarBack } from '../../core/avatar-back';
 import { COLOURS, css } from '../../core/look';
-import { box, fade, inside, line, oval, shape } from '../../core/ink';
+import { box, inside, line, oval, shape } from '../../core/ink';
 import { makeInkPicture, type Ink } from '../../core/picture';
 import type { AvatarId } from '../../core/player';
 
@@ -18,39 +19,19 @@ const SIDES = [-1, 1] as const;
 
 export type Pose = Step | 'gloves' | 'dive';
 
-/** What covers the back of each Avatar's head. The rest of their clothes look fine from behind. */
-const BACK_OF_HEAD: Record<AvatarId, { colour: string; below: number }> = {
-  'night-owl': { colour: '#2f7f86', below: -14 },
-  procrastinator: { colour: HAIR, below: -1 },
-  coder: { colour: HAIR, below: -14 },
-  artist: { colour: HAIR, below: -5 },
-  athlete: { colour: HAIR, below: -1.5 },
-  'social-butterfly': { colour: HAIR, below: -14 },
-};
-
-const CLOSE_UP = 4;
-
 /** The player's Avatar, seen from behind, and for the goalkeeper with gloves on. Returns the texture's name. */
 export function avatarFromBehind(scene: Phaser.Scene, avatar: AvatarId, pose: Pose): string {
-  const texture = `ground-${avatar}-${pose}`;
-  const step = pose === 'left' || pose === 'right' ? pose : 'standing';
-  const front = scene.textures.get(avatarPicture(scene, avatar, { step, size: CLOSE_UP })).getSourceImage() as HTMLCanvasElement;
-  const [width, height] = [AVATAR.width * CLOSE_UP, AVATAR.height * CLOSE_UP];
-  makeInkPicture(scene, texture, width, height, (ink) => {
-    ink.drawImage(front, 0, 0);
-    const scale = width / PICTURE.width;
-    ink.scale(scale, scale);
-    const neck = step === 'standing' ? 37 : 35.5;
-    const head = neck - HEAD + 1;
-    const { colour, below } = BACK_OF_HEAD[avatar];
-    const shade = fade(ink, [14, 0], [42, 10], 'rgba(255,245,210,.2)', 'rgba(255,245,210,0)', 'rgba(25,30,60,.3)');
-    inside(ink, () => ink.rect(0, head + below, PICTURE.width, HEAD * 2), () => {
-      for (const paint of [colour, shade]) oval(ink, paint, PICTURE.middle, head + 0.5, HEAD - 0.2, HEAD + 0.6);
-    });
-    if (pose === 'gloves') for (const side of SIDES) paintGlove(ink, PICTURE.middle + side * 12, neck + 22);
-    if (pose === 'dive') paintRaisedArms(ink, neck, scale);
+  if (pose !== 'gloves' && pose !== 'dive') return avatarBack(scene, avatar, { step: pose, size: 4 });
+  return avatarBack(scene, avatar, {
+    size: 4,
+    extra: {
+      name: pose,
+      paint: (ink, neck, scale) => {
+        if (pose === 'dive') paintRaisedArms(ink, neck, scale);
+        else for (const side of SIDES) paintGlove(ink, PICTURE.middle + side * 12, neck + 22);
+      },
+    },
   });
-  return texture;
 }
 
 function paintGlove(ink: Ink, x: number, y: number): void {

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110" height="130" viewBox="0 0 110 130">
+  <!-- Messy top bun -->
+  <circle cx="55" cy="20" r="14" fill="#3A261A"/>
+  <path d="M43 26 Q55 31 67 26" fill="none" stroke="#D97736" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- Hair base -->
+  <ellipse cx="55" cy="46" rx="27" ry="23" fill="#3A261A"/>
+  <!-- Cream oversized sweatshirt with terracotta stripe -->
+  <path d="M17 130 Q18 82 55 82 Q92 82 93 130 Z" fill="#FFF8EE"/>
+  <path d="M22 108 L88 108 L90 120 L20 120 Z" fill="#D97736"/>
+  <path d="M41 83 Q55 95 69 83" fill="#E8D5BC"/>
+  <!-- Backpack straps -->
+  <path d="M31 85 L29 130 M79 85 L81 130" stroke="#4F7A4C" stroke-width="8" stroke-linecap="round"/>
+  <!-- Neck -->
+  <rect x="47" y="71" width="16" height="16" rx="6" fill="#D4966C"/>
+  <!-- Ears -->
+  <circle cx="29" cy="54" r="5.5" fill="#D4966C"/>
+  <circle cx="81" cy="54" r="5.5" fill="#D4966C"/>
+  <!-- Face base -->
+  <ellipse cx="55" cy="52" rx="25" ry="26" fill="#D4966C"/>
+  <!-- Soft parted bangs -->
+  <path d="M30 48 Q34 24 55 24 Q76 24 80 48 Q71 36 55 34 Q40 36 30 48 Z" fill="#3A261A"/>
+  <!-- Soft cheek blush -->
+  <ellipse cx="39" cy="59" rx="4.5" ry="2.6" fill="#C85A32" opacity="0.22"/>
+  <ellipse cx="71" cy="59" rx="4.5" ry="2.6" fill="#C85A32" opacity="0.22"/>
+</svg>

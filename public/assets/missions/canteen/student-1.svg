@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110" height="130" viewBox="0 0 110 130">
+  <!-- Backpack behind shoulders -->
+  <rect x="20" y="76" width="70" height="44" rx="14" fill="#6B4226"/>
+  <!-- Curly dark hair back -->
+  <circle cx="34" cy="48" r="16" fill="#3A261A"/>
+  <circle cx="76" cy="48" r="16" fill="#3A261A"/>
+  <circle cx="31" cy="64" r="12" fill="#3A261A"/>
+  <circle cx="79" cy="64" r="12" fill="#3A261A"/>
+  <circle cx="55" cy="34" r="26" fill="#3A261A"/>
+  <!-- Terracotta hoodie body -->
+  <path d="M18 130 Q18 82 55 82 Q92 82 92 130 Z" fill="#C85A32"/>
+  <!-- Hoodie collar & drawstrings -->
+  <path d="M40 83 Q55 96 70 83" fill="#A84724"/>
+  <path d="M48 92 L47 110 M62 92 L63 110" stroke="#FFF8EE" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- Backpack straps -->
+  <path d="M31 85 L29 130 M79 85 L81 130" stroke="#5A361F" stroke-width="8" stroke-linecap="round"/>
+  <!-- Neck -->
+  <rect x="47" y="71" width="16" height="16" rx="6" fill="#D9A074"/>
+  <!-- Ears -->
+  <circle cx="29" cy="54" r="5.5" fill="#D9A074"/>
+  <circle cx="81" cy="54" r="5.5" fill="#D9A074"/>
+  <!-- Blank face base (eyes/mouth drawn dynamically by scene) -->
+  <ellipse cx="55" cy="52" rx="25" ry="26" fill="#D9A074"/>
+  <!-- Soft forehead bangs -->
+  <path d="M31 46 Q35 24 55 24 Q75 24 79 46 Q68 35 55 37 Q42 35 31 46 Z" fill="#3A261A"/>
+  <!-- Soft warm cheek blush -->
+  <ellipse cx="39" cy="59" rx="4.5" ry="2.6" fill="#C85A32" opacity="0.24"/>
+  <ellipse cx="71" cy="59" rx="4.5" ry="2.6" fill="#C85A32" opacity="0.24"/>
+</svg>

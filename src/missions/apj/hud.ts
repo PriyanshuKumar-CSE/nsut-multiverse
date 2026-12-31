@@ -9,7 +9,7 @@ import {
   LIVES, NO_EXCUSES_AT, actionHere, chitsNeeded, itemHere, nextChit, seatHere, type Action, type Heist,
 } from './logic';
 import { onPicture } from './pictures';
-import { Tag } from './tag';
+import { Tag } from '../../core/tag';
 import { isBlackout } from './watchers';
 
 /** The thumbstick is at 1000. */
