@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110" height="130" viewBox="0 0 110 130">
+  <!-- Backpack edge -->
+  <rect x="22" y="79" width="66" height="42" rx="14" fill="#8B5E3C" stroke="#3A261A" stroke-width="3"/>
+  <!-- Muted sage t-shirt -->
+  <path d="M18 130 Q19 83 55 83 Q91 83 92 130 Z" fill="#4F7A4C" stroke="#3A261A" stroke-width="3.2" stroke-linejoin="round"/>
+  <!-- Cream inner tee collar -->
+  <path d="M40 83 Q55 98 70 83" fill="#FFF8EE" stroke="#3A261A" stroke-width="2.5"/>
+  <!-- Pocket accent -->
+  <rect x="64" y="102" width="13" height="13" rx="2" fill="#3E623C" stroke="#3A261A" stroke-width="2"/>
+  <!-- Backpack straps -->
+  <path d="M32 86 L30 130 M78 86 L80 130" stroke="#6B4226" stroke-width="8" stroke-linecap="round"/>
+  <!-- Neck -->
+  <rect x="47" y="71" width="16" height="16" rx="6" fill="#C4855A" stroke="#3A261A" stroke-width="2.6"/>
+  <!-- Ears -->
+  <circle cx="29" cy="54" r="5.5" fill="#C4855A" stroke="#3A261A" stroke-width="2.6"/>
+  <circle cx="81" cy="54" r="5.5" fill="#C4855A" stroke="#3A261A" stroke-width="2.6"/>
+  <!-- Face base -->
+  <ellipse cx="55" cy="52" rx="25" ry="26" fill="#C4855A" stroke="#3A261A" stroke-width="3.2"/>
+  <!-- Short wavy espresso hair -->
+  <path d="M29 48 Q28 24 55 21 Q82 24 81 48 Q75 34 61 32 Q46 30 38 38 Q32 42 29 48 Z" fill="#2E1E14" stroke="#3A261A" stroke-width="2.4" stroke-linejoin="round"/>
+  <!-- Round glasses frames (eyes rendered dynamically inside) -->
+  <circle cx="44" cy="50" r="8.5" fill="#FFF8EE" fill-opacity="0.22" stroke="#3A261A" stroke-width="2.4"/>
+  <circle cx="66" cy="50" r="8.5" fill="#FFF8EE" fill-opacity="0.22" stroke="#3A261A" stroke-width="2.4"/>
+  <path d="M52.5 50 L57.5 50 M30 49 L35.5 49 M74.5 49 L80 49" stroke="#3A261A" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- Soft blush -->
+  <ellipse cx="38" cy="60" rx="4" ry="2.4" fill="#B84336" opacity="0.18"/>
+  <ellipse cx="72" cy="60" rx="4" ry="2.4" fill="#B84336" opacity="0.18"/>
+</svg>
