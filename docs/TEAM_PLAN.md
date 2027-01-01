@@ -359,23 +359,23 @@ DoodleNet doesn't know samosas, so **a triangle is a samosa**. A dash, or any ob
 |---|---|---|
 | 1 | 32 s | Go up to the clerk for your ID card and come back down. **Resume round** in cubicle 2: 2 questions about things you clearly made up. |
 | 2 | 63 s | Walk to the conference room. **Group discussion:** everyone talks at once. Speak only in the gaps, and make 3 points. |
-| 3, boss | 90 s | Walk to the corner office. **HR round:** 3 absurd questions, and the HR's mood changes which answer works. |
+| 3, boss | 92 s | Walk to the corner office. **HR round:** 3 absurd questions, and the HR's mood changes which answer works. |
 
-- **The office, ground floor:** interview cubicles on both sides of the entrance. Then Office 1 (Placement Officer) and Office 2 (Coordinator) on the left, and the stairs on the right. At the end, the corner office on the left and the conference room on the right.
+- **The office, ground floor:** interview cubicles on both sides of the entrance. Then Office 1 (Placements) and Office 2 (Coordinator) on the left, and the stairs on the right. At the end, the corner office on the left and the conference room on the right.
 - **The office, first floor:** staff cabins on the left, a big empty room opposite, and the ID card clerk straight ahead.
 - **Names:** invented people and room titles only. Never use a real staff member, student or company.
 - **Confidence:** starts at 3 and carries through all stages. A bad answer, interrupting someone, or missing your call costs 1.
-- **Chai:** in the big empty room. It gives back 1 Confidence, once before each round, and never above 3.
-- **People in the corridors:** step into their circle and they talk for 3 seconds. There is always a way around.
+- **Chai:** in the big empty room. It gives back 1 Confidence, never above 3. One glass a day, and the stall closes before the last round.
+- **People in the corridors:** step into their circle and they talk for 3 seconds. There is always a way around, and the arrows show it.
 - **Finding the way:** arrows on the floor, a small map, and a sign that points at the next place.
-- **Length:** a round can't start before its call, so rushing never wins in under 100 seconds. The last calls are at 44, 78 and 116 seconds, so no win is over 150. After a slow round the next call waits a little, so there is time to walk.
+- **Length:** a round can't start before its call, so rushing never wins in under 100 seconds. The last calls are at 42, 76 and 116 seconds, so no win is over 150. After a slow round the next call waits a little, so there is time to walk.
 - **Lose if:** Confidence reaches 0, you miss the last call, or you make fewer than 3 points in the discussion.
 - **Every answer gets a funny reaction,** including the right ones. The jokes are in `questions.ts`, with at least 10 questions for each round, picked at random. What people in the corridors say is in `chatters.ts` and `people.ts`.
 - **Score:** 400 for winning, plus 200 per Confidence left. A loss gives 100 for each stage passed.
 - **Card:** The HR, "Where do you see yourself in five minutes?"
 - **Titles:** Placed at Last (win), We'll Get Back to You (lost to HR), Skilled in MS Word (lost earlier).
 - **Demo stage:** 3, starting just outside the corner office
-- **Also test:** every place can be reached, every circle can be avoided, every question has a good answer, and none repeats in one run.
+- **Also test:** every place can be reached, every circle can be avoided, the arrows never lead through a wall, every question has a good answer, and none repeats in one run.
 
 ### 5.6 Blocks – Escape the Attendance Police
 

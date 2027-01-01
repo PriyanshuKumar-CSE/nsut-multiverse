@@ -4,7 +4,7 @@
 import { ball, box, fade, inside, line, oval, shape, type Spot } from '../../core/ink';
 import { COLOURS, FONTS, css, mix } from '../../core/look';
 import type { Ink } from '../../core/picture';
-import { PARTITIONS, PARTITION_TALL, ROOMS, STAIRS, WALL, WALLS, WORLD, type Area, type Floor, type Flooring, type Furniture, type Partition, type Point, type Thing, type Wall } from './map';
+import { FURNITURE, PARTITIONS, PARTITION_TALL, ROOMS, STAIRS, WALL, WALLS, WORLD, type Area, type Floor, type Flooring, type Furniture, type Partition, type Point, type Thing, type Wall } from './map';
 
 const PLASTER = 0xf6e6c2;
 const PLASTER_FOOT = 0xdcbf8b;
@@ -529,11 +529,12 @@ function pile(ink: Ink, x: number, y: number, width: number, count: number): voi
   }
 }
 
-/** Every chair looks the same, so they share a picture. */
-const PICTURES_OF_EACH = 4;
-export const standingThing = ({ thing, x, y }: Furniture, index: number): Standing => {
+/** Things with files, books or papers come in a few kinds. The others all share one picture. */
+const KINDS = 4;
+const standingThing = ({ thing, floor, x, y }: Furniture, index: number): Standing => {
   const { side, up, paint } = THINGS[thing];
-  const seed = thing === 'whiteboard' ? Number(y === 160 && x === 1710) : index % PICTURES_OF_EACH;
+  // The board downstairs is for the group discussion.
+  const seed = thing === 'whiteboard' ? 1 - floor : paint.length > 1 ? index % KINDS : 0;
   return { name: `tnp-${thing}-${seed}`, x, y, order: y, bounds: { left: -side, right: side, top: -up, bottom: 8 }, paint: (ink) => paint(ink, seed) };
 };
 
@@ -599,12 +600,12 @@ function standingRail(x: number, index: number): Standing {
 }
 
 /** Everything that stands on one floor, except people. */
-export function standingOn(floor: Floor, furniture: readonly Furniture[]): Standing[] {
+export function standingOn(floor: Floor): Standing[] {
   const signs = ROOMS.flatMap((room, index) => (room.floor === floor && room.sign && room.door ? [standingSign(room.sign, room.door, index)] : []));
   return [
     ...WALLS.flatMap((wall, index) => (wall.floor === floor ? [standingWall(wall, index)] : [])),
     ...PARTITIONS.flatMap((partition, index) => (partition.floor === floor ? [standingPartition(partition, index)] : [])),
-    ...furniture.flatMap((thing, index) => (thing.floor === floor ? [standingThing(thing, index)] : [])),
+    ...FURNITURE.flatMap((thing, index) => (thing.floor === floor ? [standingThing(thing, index)] : [])),
     ...signs,
     ...(floor === 0 ? [standingStairs()] : [standingRail(STAIRS.left - 5, 0), standingRail(STAIRS.right + 5, 1)]),
   ];

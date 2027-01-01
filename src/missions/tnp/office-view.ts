@@ -1,5 +1,5 @@
 import { makeInkPicture } from '../../core/picture';
-import { FURNITURE, WORLD, type Floor } from './map';
+import { WORLD, type Floor } from './map';
 import { paintFloor, standingOn } from './paint-office';
 
 /** From the floor up. The thumbstick is at 1000, over everything here. */
@@ -18,7 +18,7 @@ export class OfficeView {
   private build(scene: Phaser.Scene, floor: Floor): Phaser.GameObjects.Image[] {
     const ground = `tnp-floor-${floor}`;
     makeInkPicture(scene, ground, WORLD.width, WORLD.height, (ink) => paintFloor(ink, floor));
-    const standing = standingOn(floor, FURNITURE).map(({ name, x, y, order, bounds, paint }) => {
+    const standing = standingOn(floor).map(({ name, x, y, order, bounds, paint }) => {
       makeInkPicture(scene, name, bounds.right - bounds.left, bounds.bottom - bounds.top, (ink) => {
         ink.translate(-bounds.left, -bounds.top);
         paint(ink);

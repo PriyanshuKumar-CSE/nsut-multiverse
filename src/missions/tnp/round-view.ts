@@ -8,14 +8,17 @@ import { ROUNDS } from './hud';
 import { POINTS_NEEDED, currentQuestion, hasMoodChanged, isAwake, isSilent, isStaring, moodNow, phaseLimit, type Day } from './logic';
 import { ROUND_PLACES } from './map';
 import { DEPTH } from './office-view';
-import { PEOPLE, SPEAKER_LOOKS } from './people';
+import { PEOPLE } from './people';
 import { MOOD_WANTS, POINTS, SPEAKERS } from './questions';
 
 /** Behind cream text. */
 const RIGHT = 0x1a7560;
 const WRONG = 0xb23c22;
-/** Over the thumbstick, which has nothing to do in a round. */
-const GLASS = 1050;
+/**
+ * As high as the thumbstick, which has nothing to do in a round: make this view after it, to cover it.
+ * Everything here is at the same height, so later things are in front, and the core's notices are in front of them all.
+ */
+const GLASS = 1000;
 const PANEL_TOP = { questions: 292, discussion: 372 } as const;
 /** How often the people in the discussion shout something new. */
 const SHOUT_MS = 1100;
@@ -48,32 +51,32 @@ export class RoundView {
   constructor(private readonly scene: Phaser.Scene, private readonly topic: string, { onAnswer, onSpeak }: { onAnswer: (index: number) => void; onSpeak: () => void }) {
     makeFaces(scene);
     const { width, height } = SCREEN;
-    const flat = <Thing extends Phaser.GameObjects.Rectangle | Phaser.GameObjects.Text | Phaser.GameObjects.Image | Phaser.GameObjects.Graphics>(thing: Thing, over = 0): Thing =>
-      thing.setScrollFactor(0).setDepth(GLASS + over) as Thing;
+    const flat = <Thing extends Phaser.GameObjects.Rectangle | Phaser.GameObjects.Text | Phaser.GameObjects.Image | Phaser.GameObjects.Graphics>(thing: Thing): Thing =>
+      thing.setScrollFactor(0).setDepth(GLASS) as Thing;
 
     this.cover = scene.add.zone(0, 0, width, height).setOrigin(0).setScrollFactor(0).setDepth(GLASS - 1).setInteractive().on('pointerdown', onSpeak);
     const addPanel = (top: number) => flat(scene.add.rectangle(0, top, width, height - top, COLOURS.deep).setOrigin(0));
     this.panels = { questions: addPanel(PANEL_TOP.questions), discussion: addPanel(PANEL_TOP.discussion) };
-    this.name = flat(addText(scene, width - 16, 32, '', { size: 24, colour: COLOURS.yellow, isHeading: true }).setOrigin(1, 0.5).setStroke('#0b1f24', 7), 1);
-    this.timer = flat(scene.add.rectangle(30, 0, 900, 8, COLOURS.yellow).setOrigin(0, 0.5), 1);
-    this.hint = flat(addCentredText(scene, 515, '', 19), 1);
+    this.name = flat(addText(scene, width - 16, 32, '', { size: 24, colour: COLOURS.yellow, isHeading: true }).setOrigin(1, 0.5).setStroke('#0b1f24', 7));
+    this.timer = flat(scene.add.rectangle(30, 0, 900, 8, COLOURS.yellow).setOrigin(0, 0.5));
+    this.hint = flat(addCentredText(scene, 515, '', 19));
 
-    this.hrBack = flat(scene.add.graphics().fillStyle(COLOURS.yellow).fillRoundedRect(20, 72, 214, 208, 18).fillStyle(0x8fc4c4).fillRoundedRect(25, 77, 204, 198, 14), 1);
-    this.hr = flat(scene.add.image(127, 275, 'tnp-hr-neutral').setOrigin(0.5, 1).setScale(ART_SCALE * 0.88), 2);
+    this.hrBack = flat(scene.add.graphics().fillStyle(COLOURS.yellow).fillRoundedRect(20, 72, 214, 208, 18).fillStyle(0x8fc4c4).fillRoundedRect(25, 77, 204, 198, 14));
+    this.hr = flat(scene.add.image(127, 275, 'tnp-hr-neutral').setOrigin(0.5, 1).setScale(ART_SCALE * 0.88));
     const speech = { fill: COLOURS.cream, textColour: COLOURS.deep };
-    this.hrBubble = new Bubble(scene, { x: 590, y: 232, width: 680, height: 84, textSize: 24, ...speech }).onGlass(GLASS + 2);
-    this.hrPlate = new Bubble(scene, { x: 448, y: 170, width: 396, height: 32, textSize: 17, fill: COLOURS.yellow, textColour: COLOURS.deep }).onGlass(GLASS + 2);
+    this.hrBubble = new Bubble(scene, { x: 590, y: 232, width: 680, height: 84, textSize: 24, ...speech }).onGlass(GLASS);
+    this.hrPlate = new Bubble(scene, { x: 448, y: 170, width: 396, height: 32, textSize: 17, fill: COLOURS.yellow, textColour: COLOURS.deep }).onGlass(GLASS);
     this.answers = [348, 404, 460].map((y, index) =>
-      new Bubble(scene, { x: width / 2, y, width: 900, height: 50, textSize: 22, fill: COLOURS.panel }).onGlass(GLASS + 2).onPress(() => onAnswer(index)),
+      new Bubble(scene, { x: width / 2, y, width: 900, height: 50, textSize: 22, fill: COLOURS.panel }).onGlass(GLASS).onPress(() => onAnswer(index)),
     );
 
-    const seats = PEOPLE.filter(({ look }) => SPEAKER_LOOKS.includes(look));
+    const seats = PEOPLE.filter(({ speaker }) => speaker !== undefined);
     this.speakerBubbles = seats.map(({ x, y }) => new Bubble(scene, { x, y: y - 92, width: 134, height: 38, textSize: 16, ...speech }).inFront(DEPTH.words));
     this.speakerPlates = seats.map(({ x }) => new Bubble(scene, { x, y: 334, width: 126, height: 24, textSize: 14, fill: COLOURS.yellow, textColour: COLOURS.deep }).inFront(DEPTH.words));
     const { seat } = ROUND_PLACES[2];
     this.playerBubble = new Bubble(scene, { x: seat.x + 10, y: seat.y - 104, width: 170, height: 58, textSize: 16, ...speech, fill: COLOURS.mint }).inFront(DEPTH.words + 1);
-    this.topicText = flat(addCentredText(scene, 402, '', 21, COLOURS.yellow), 1);
-    this.speakSign = new Bubble(scene, { x: width / 2, y: 458, width: 620, height: 74, textSize: 34, isHeading: true, fill: COLOURS.panel }).onGlass(GLASS + 2);
+    this.topicText = flat(addCentredText(scene, 402, '', 21, COLOURS.yellow));
+    this.speakSign = new Bubble(scene, { x: width / 2, y: 458, width: 620, height: 74, textSize: 34, isHeading: true, fill: COLOURS.panel }).onGlass(GLASS);
   }
 
   /** Makes the HR jump a little: an answer, or a new mood. */
@@ -96,7 +99,7 @@ export class RoundView {
     this.timer
       .setVisible(phase === 'asking' || phase === 'talking')
       .setY(isDiscussion ? PANEL_TOP.discussion + 6 : PANEL_TOP.questions + 12)
-      .setScale(Math.max(0, 1 - phaseMs / phaseLimit(day)), 1);
+      .setScale(Math.max(0, 1 - phaseMs / phaseLimit(day)));
     this.hint.setVisible(isHere).setText(hintFor(day));
     this.drawHr(day, isQuestions);
     this.drawAnswers(day, isQuestions);

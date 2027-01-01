@@ -6,7 +6,7 @@ const tnp: MissionInfo = {
   name: 'Placement Day',
   status: 'playable',
   howToPlay:
-    'Follow the arrows to each round before your name is called. Space or the button to enter, talk and speak. Answer with 1, 2, 3 or a tap.',
+    'Walk with arrows, WASD or the thumbstick, and be at each round before your name is called. Space or the button to act, and 1, 2, 3 or a tap to answer.',
   demoStage: 3,
   card: {
     name: 'The HR',

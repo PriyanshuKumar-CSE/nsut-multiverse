@@ -48,12 +48,14 @@ export interface Person extends Point {
   readonly pose?: Pose;
   /** What they say when the player comes close. */
   readonly line?: string;
+  /** Their place in `SPEAKERS`, for those in the group discussion. */
+  readonly speaker?: number;
   /** They stand where the player could walk. */
   readonly isInTheWay?: boolean;
 }
 
-/** The four people in the group discussion sit in the same order as `SPEAKERS`. */
-export const SPEAKER_LOOKS: readonly LookId[] = ['shouter', 'basically', 'data', 'ceo'];
+/** The four people in the group discussion, in the same order as `SPEAKERS`. */
+const SPEAKER_LOOKS: readonly LookId[] = ['shouter', 'basically', 'data', 'ceo'];
 
 export const PEOPLE: readonly Person[] = [
   // The queue for the interviews, in their best and only formals.
@@ -73,11 +75,11 @@ export const PEOPLE: readonly Person[] = [
   { floor: 0, x: 1905, y: 1246, look: 'staffPink' },
   { floor: 0, x: 625, y: 1546, look: 'staffGreen' }, { floor: 0, x: 1515, y: 1546, look: 'panelist' },
   // The group discussion.
-  ...SPEAKER_LOOKS.map((look, index): Person => ({ floor: 0, x: 1430 + index * 140, y: 264, look })),
+  ...SPEAKER_LOOKS.map((look, index): Person => ({ floor: 0, x: 1430 + index * 140, y: 264, look, speaker: index })),
   { floor: 0, x: 1800, y: 186, look: 'panelist' },
 
   { floor: 1, x: 1190, y: 312, look: 'clerk', line: 'Look here. No smiling. Too late.' },
-  { floor: 1, x: 1660, y: 264, look: 'chaiwala', line: 'Chai brings back what HR takes away.' },
+  { floor: 1, x: 1660, y: 264, look: 'chaiwala', line: 'Chai brings back what HR takes. Till round 2.' },
   { floor: 1, x: 620, y: 184, look: 'staffBlue' }, { floor: 1, x: 620, y: 454, look: 'staffPink' }, { floor: 1, x: 620, y: 1044, look: 'staffGreen' },
   { floor: 1, x: 940, y: 214, look: 'panelist' }, { floor: 1, x: 940, y: 424, look: 'staffGreen', line: 'Lunch break. Since eleven.' },
   { floor: 1, x: 940, y: 884, look: 'staffPink', line: 'That is the other counter.' },

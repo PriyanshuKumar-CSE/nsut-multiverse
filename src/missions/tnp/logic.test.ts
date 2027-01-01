@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CHATTERS, CIRCLE, chatterAt } from './chatters';
-import { act, answer, chattersNow, goalOf, isSilent, moodNow, nearby, newDay, score, speak, tick, titleFor, type Day } from './logic';
-import { AFTER_STAIRS, CHAI, CLERK, DEMO_START, ENTRANCE, ROUND_PLACES, distance, fits, pathTo, type Place } from './map';
+import { act, answer, chattersNow, goalOf, isSilent, moodNow, nearby, newDay, score, speak, tick, titleFor, wayToGoal, type Day } from './logic';
+import { AFTER_STAIRS, CHAI, CLERK, DEMO_START, ENTRANCE, ROUND_PLACES, distance, fits, pathTo, type Place, type Point } from './map';
 import {
   HR_QUESTIONS,
   MOODS,
@@ -234,7 +234,7 @@ describe('the HR round', () => {
 
   it('forgives an answer for the old mood until 600 ms after a change', () => {
     let day = start(3);
-    for (let question = 0; question < 1; question++) day = reactionTo(answerHr(day, 1000, moodNow));
+    day = reactionTo(answerHr(day, 1000, moodNow));
     const oldMood = moodNow(untilAsked(day));
     expect(answerHr(day, 3500, () => oldMood).reply?.isGood).toBe(true);
     expect(answerHr(day, 3700, () => oldMood).reply?.isGood).toBe(false);
@@ -255,8 +255,7 @@ describe('the HR round', () => {
 });
 
 /** Which way to push to walk along the arrows on the floor. */
-function towards(day: Day, goal: Place): { x: number; y: number } {
-  const path = pathTo(day.player, goal, 3);
+function towards(day: Day, goal: Place, path: readonly Point[] = pathTo(day.player, goal, 3)): { x: number; y: number } {
   const to = path.at(-1) ?? goal;
   const far = Math.max(1, distance(day.player, to));
   return { x: (to.x - day.player.x) / far, y: (to.y - day.player.y) / far };
@@ -312,17 +311,18 @@ describe('walking', () => {
     expect(tick(alone(ROUND_PLACES[1].stand, { hasCard: true }), 32_001).confidence).toBe(3);
   });
 
-  it('is lost after the last call at 44 seconds, but not a moment before', () => {
-    const last = tick(alone(ROUND_PLACES[1].stand, { hasCard: true }), 44_000);
-    expect(act(last).phase).toBe('asking');
+  it.each([[1, 42_000], [2, 76_000], [3, 116_000]] as const)('is lost after the last call in stage %i at %i ms, but not a moment before', (stage, lastCallMs) => {
+    const last = tick({ ...start(stage), met: CHATTERS.map(({ id }) => id), hasCard: true, player: ROUND_PLACES[stage].stand }, lastCallMs);
+    expect(act(last).phase).not.toBe('walking');
     expect(tick(last, 1).status).toBe('lost');
   });
 
-  it('has chai that gives back 1 Confidence, once before each round, and never above 3', () => {
+  it('has chai that gives back 1 Confidence, once a day before the last round, and never above 3', () => {
     const drink = (day: Day) => tick(act(day), 1800);
     expect(drink(alone(CHAI, { confidence: 1 })).confidence).toBe(2);
     expect(drink(drink(alone(CHAI, { confidence: 1 }))).confidence).toBe(2);
     expect(nearby(alone(CHAI))).toBeUndefined();
+    expect(nearby(alone(CHAI, { confidence: 1, stage: 3 }))).toBeUndefined();
     expect(drink(alone(CHAI)).confidence).toBe(3);
   });
 
@@ -386,14 +386,18 @@ describe('people in the corridors', () => {
   });
 });
 
-/** Plays a whole day along the arrows, into everyone's circles. Answers `thinkMs` after each question, and makes `mistakes` in round 1. */
-function playWell(day: Day, { thinkMs = 4000, mistakes = 0, dawdleMs = 0, stopAt = 0 } = {}): { end: Day; seconds: number } {
+/** Plays a whole day by the shortest way, into everyone's circles, or along the arrows. Stands still for `pauseMs` as each stage begins. Answers `thinkMs` after each question, and makes `mistakes` in round 1. */
+function playWell(day: Day, { thinkMs = 4000, mistakes = 0, dawdleMs = 0, stopAt = 0, pauseMs = 0, followsArrows = false } = {}): { end: Day; seconds: number } {
   let ms = 0;
+  let arrows: Point[] = [];
   while (day.status === 'playing' && day.stage !== stopAt && ms < 300_000) {
-    if (day.phase === 'walking') {
+    if (day.phase === 'walking' && day.phaseMs < pauseMs) {
+      day = tick(day, 10);
+    } else if (day.phase === 'walking') {
       const isHere = nearby(day) !== undefined && (!day.hasCard || distance(day.player, goalOf(day)) < 30);
+      if (followsArrows && !isHere && ms % 100 === 0) arrows = wayToGoal(day, 2);
       if (isHere && day.clockMs >= day.callMs + (day.hasCard ? Math.min(dawdleMs, day.lastCallMs - day.callMs) : -Infinity)) day = act(day);
-      day = tick(day, 10, isHere || day.phase !== 'walking' ? undefined : towards(day, goalOf(day)));
+      day = tick(day, 10, isHere || day.phase !== 'walking' ? undefined : towards(day, goalOf(day), followsArrows && arrows.length > 0 ? arrows : undefined));
     } else {
       day = tick(day, 10);
     }
@@ -425,12 +429,29 @@ describe('the whole day', () => {
     for (const thinkMs of [1000, 4000, 7000, 8000]) {
       for (const dawdleMs of [0, 12_000, 60_000]) {
         for (let seed = 1; seed <= 6; seed++) {
-          const { end, seconds } = playWell(start(1, false, seed), { thinkMs: thinkMs, dawdleMs });
-          expect(end.status, `${thinkMs} ${dawdleMs} ${seed}`).toBe(thinkMs === 8000 ? end.status : 'won');
-          if (end.status !== 'won') continue;
+          const { end, seconds } = playWell(start(1, false, seed), { thinkMs, dawdleMs });
+          expect(end.status, `${thinkMs} ${dawdleMs} ${seed}`).toBe('won');
           expect(seconds).toBeGreaterThanOrEqual(100);
           expect(seconds).toBeLessThanOrEqual(150);
         }
+      }
+    }
+  });
+
+  it('leads around everyone for a player who follows the arrows', () => {
+    for (const seed of [1, 2]) {
+      for (const pauseMs of [0, 1700, 3300]) {
+        const { end } = playWell(start(1, false, seed), { followsArrows: true, pauseMs });
+        expect(end.met, `${seed} ${pauseMs}`).toEqual([]);
+        expect(end.status).toBe('won');
+      }
+    }
+  });
+
+  it('gives time to read the card for 4 seconds before each walk, even after slow answers', () => {
+    for (const thinkMs of [3000, 6500]) {
+      for (const seed of [1, 2]) {
+        expect(playWell(start(1, false, seed), { followsArrows: true, pauseMs: 4000, thinkMs }).end.confidence).toBe(3);
       }
     }
   });

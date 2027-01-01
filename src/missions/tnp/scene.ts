@@ -8,12 +8,12 @@ import { addMovement } from '../../core/movement';
 import { DEFAULT_AVATAR, type AvatarId } from '../../core/player';
 import { Tag } from '../../core/tag';
 import { CHATTERS, CIRCLE, chatterAt } from './chatters';
-import { CARD_MS, Hud } from './hud';
-import { BUSY_MS, POINTS_NEEDED, act, answer, canHaveChai, chattersNow, goalOf, hasMoodChanged, newDay, score, speak, tick, titleFor, type Day } from './logic';
-import { CHAI, ROUND_PLACES, WORLD, distance, nextPlace, pathTo, type Floor, type Point } from './map';
+import { CARD_MS, CARD_SLIDE_MS, Hud } from './hud';
+import { BUSY_MS, POINTS_NEEDED, act, answer, canHaveChai, chattersNow, goalOf, hasMoodChanged, newDay, score, speak, tick, titleFor, wayToGoal, type Day } from './logic';
+import { CHAI, HR_PLACES, ROUND_PLACES, WORLD, distance, nextPlace, type Floor, type Point } from './map';
 import { DEPTH, OfficeView, depthAt } from './office-view';
 import { addPerson } from './paint-person';
-import { PEOPLE, SPEAKER_LOOKS, type LookId, type Person } from './people';
+import { PEOPLE, type Person } from './people';
 import { TOPICS } from './questions';
 import { RoundView, shoutOf } from './round-view';
 
@@ -26,8 +26,8 @@ const SEAT_ON_SCREEN = { 1: { x: 682, y: 184 }, 2: { x: 760, y: 230 }, 3: { x: 6
 /** How close the player must be to hear someone. */
 const EARSHOT = 120;
 const NEWS_FOR = 3200;
+const PATH_EVERY_MS = 150;
 const CARD_LEAST_MS = 2200;
-const CHATTER_LOOKS: Record<string, LookId> = { gyaan: 'panelist', uncle: 'officer', group: 'ready', photo: 'staffBlue', notes: 'chaiwala', selfie: 'staffPink' };
 
 interface OnFloor {
   readonly person: Person;
@@ -56,6 +56,8 @@ export class TnpScene extends MissionScene {
   // These only count while the Mission is running.
   private ms!: number;
   private cardMs!: number;
+  private pathAt!: number;
+  private path!: readonly Point[];
   private news?: { readonly line: string; readonly at: number };
 
   // Set everything up here, not above: create() runs again on every retry.
@@ -64,6 +66,8 @@ export class TnpScene extends MissionScene {
     this.avatar = currentPlayer.read()?.avatar ?? DEFAULT_AVATAR;
     this.push = this.ahead = { x: 0, y: 0 };
     this.ms = this.cardMs = 0;
+    this.pathAt = -Infinity;
+    this.path = [];
     this.floor = this.news = undefined;
 
     this.office = new OfficeView(this);
@@ -71,8 +75,8 @@ export class TnpScene extends MissionScene {
     this.people = PEOPLE.map((person) => ({ person, picture: addPerson(this, person.x, person.y, person.look, person.pose).setDepth(depthAt(person.y)) }));
     this.hr = addPerson(this, 0, 0, 'hr');
     this.chatters = new Map(
-      CHATTERS.map(({ id }) => [id, {
-        picture: addPerson(this, 0, 0, CHATTER_LOOKS[id] ?? 'calm'),
+      CHATTERS.map(({ id, look }) => [id, {
+        picture: addPerson(this, 0, 0, look),
         tag: new Tag(this, 0, 0, { size: 14, fill: COLOURS.coral, colour: COLOURS.deep }).setDepth(DEPTH.words),
       }]),
     );
@@ -84,8 +88,8 @@ export class TnpScene extends MissionScene {
     const onSpeak = () => this.change(speak(this.day));
     const onUse = () => this.change(act(this.day));
     this.hud = new Hud(this, onUse);
-    this.rounds = new RoundView(this, Phaser.Math.RND.pick(TOPICS), { onAnswer, onSpeak });
     this.direction = addMovement(this);
+    this.rounds = new RoundView(this, Phaser.Math.RND.pick(TOPICS), { onAnswer, onSpeak });
     ['ONE', 'TWO', 'THREE'].forEach((key, index) => this.input.keyboard?.addKey(key).on('down', () => onAnswer(index)));
     this.input.keyboard?.addKey('SPACE').on('down', () => (this.day.phase === 'walking' ? onUse() : onSpeak()));
 
@@ -103,7 +107,7 @@ export class TnpScene extends MissionScene {
     this.cardMs += delta;
     this.ease(seconds);
     // Setting off closes the card, once there was time to see it.
-    if (this.cardMs > CARD_LEAST_MS && Math.hypot(this.push.x, this.push.y) > 0.4) this.cardMs = Math.max(this.cardMs, CARD_MS - 260);
+    if (this.cardMs > CARD_LEAST_MS && Math.hypot(this.push.x, this.push.y) > 0.4) this.cardMs = Math.max(this.cardMs, CARD_MS - CARD_SLIDE_MS);
     this.change(tick(this.day, delta, this.push));
     this.follow(seconds);
     this.draw();
@@ -220,13 +224,12 @@ export class TnpScene extends MissionScene {
   private drawPeople(floor: Floor): void {
     const { phase, stage, player, busy } = this.day;
     for (const { person, picture } of this.people) {
-      const speaker = SPEAKER_LOOKS.indexOf(person.look);
-      const isShouting = speaker >= 0 && shoutOf(this.day, speaker) !== undefined;
+      const { speaker } = person;
+      const isShouting = speaker !== undefined && shoutOf(this.day, speaker) !== undefined;
       const bob = isShouting ? Math.abs(Math.sin(this.ms / 110 + speaker)) * 6 : Math.sin(this.ms / 620 + person.x) * 0.8;
       picture.setVisible(person.floor === floor).setY(person.y - Math.max(0, bob));
     }
-    // The HR sits in the cubicle for the first round, then hurries back to the corner office.
-    const { x, y } = stage === 1 ? { x: 915, y: 1246 } : { x: 850, y: 258 };
+    const { x, y } = HR_PLACES[stage];
     this.hr.setVisible(floor === 0).setPosition(x, y).setDepth(depthAt(y));
 
     // Whoever is closest says something. People who stop the player go first.
@@ -262,7 +265,7 @@ export class TnpScene extends MissionScene {
       this.marks.fillStyle(COLOURS.coral, 0.2 + beat * 0.1).fillEllipse(x, y, CIRCLE.across * 2, CIRCLE.down * 2);
       this.marks.lineStyle(4, 0xd9532f, 0.9).strokeEllipse(x, y, CIRCLE.across * 2, CIRCLE.down * 2);
     }
-    // Time running away, over the player's head.
+    // Time running away, under the player's feet.
     if (!busy) return;
     const { x, y } = this.day.player;
     const total = BUSY_MS[busy.kind];
@@ -280,7 +283,12 @@ export class TnpScene extends MissionScene {
     for (const { x, y } of rings) {
       for (const part of [beat, (beat + 0.5) % 1]) this.marks.lineStyle(5, COLOURS.yellow, 1 - part).strokeEllipse(x, y, 30 + part * 80, 20 + part * 52);
     }
-    const path = pathTo(player, goal, 24);
+    // Finding the way around people takes a while, so not in every frame.
+    if (this.ms - this.pathAt > PATH_EVERY_MS) {
+      this.path = wayToGoal(this.day, 24);
+      this.pathAt = this.ms;
+    }
+    const { path } = this;
     let from: Point = player;
     for (let index = 3; index < path.length - 1; index += 4) {
       const spot = path[index]!;

@@ -36,6 +36,25 @@ describe('the office', () => {
     }
   });
 
+  it('never leads through a wall, from anywhere the player can get to', () => {
+    for (const floor of [0, 1] as const) {
+      const goal = floor === 0 ? ROUND_PLACES[3].stand : CLERK;
+      const seen = new Set<string>();
+      const waiting: [number, number][] = [[AFTER_STAIRS.x, AFTER_STAIRS.y]];
+      for (let next = waiting.pop(); next; next = waiting.pop()) {
+        const [x, y] = next;
+        if (seen.has(`${x}:${y}`) || !fits(floor, { x, y }) || isOnStairs({ x, y })) continue;
+        seen.add(`${x}:${y}`);
+        waiting.push([x + 10, y], [x - 10, y], [x, y + 10], [x, y - 10]);
+        const [first] = pathTo({ floor, x, y }, goal, 1);
+        expect(first, `${floor} ${x} ${y}`).toBeDefined();
+        // Halfway there is still inside the same room, or in a doorway.
+        const middle = { x: (x + first!.x) / 2, y: (y + first!.y) / 2 };
+        expect(fits(floor, middle, { wide: 1, deep: 1 }), `${floor} ${x} ${y}`).toBe(true);
+      }
+    }
+  });
+
   it('leads to the stairs when the goal is on the other floor', () => {
     const path = pathTo(ENTRANCE, CLERK, 200);
     expect(path.length).toBeGreaterThan(20);

@@ -39,8 +39,9 @@ export const ROUNDS: Record<Stage, { readonly name: string; readonly story: stri
     tag: 'CORNER OFFICE',
   },
 };
-/** How long the card stays up. */
+/** How long the card stays up, and the last part of it, when it slides away. */
 export const CARD_MS = 5200;
+export const CARD_SLIDE_MS = 260;
 
 /** Everything on the glass while walking: the bar at the top, the small map, the card and the button. */
 export class Hud {
@@ -76,7 +77,7 @@ export class Hud {
       story: addText(scene, -290, 0, '', { size: 18, wrap: 580 }),
     };
     const back = scene.add.graphics().fillStyle(COLOURS.panelEdge).fillRoundedRect(-316, -92, 632, 190, 18).fillStyle(COLOURS.panel).fillRoundedRect(-316, -92, 632, 182, 18);
-    this.card = onGlass(scene.add.container(SCREEN.width / 2, 424, [back, ...Object.values(this.cardWords)]), DEPTH.cards);
+    this.card = onGlass(scene.add.container(380, 424, [back, ...Object.values(this.cardWords)]), DEPTH.cards);
   }
 
   private addMap(floor: Floor): Phaser.GameObjects.Image {
@@ -101,7 +102,7 @@ export class Hud {
     this.cardWords.story.setText(story);
   }
 
-  /** `cardMs` is how long the card has been up. `newsMs` is how long ago the last news came. */
+  /** `cardMs` is how long the card has been up. `news` is something that just happened, if anything. */
   draw(day: Day, ms: number, cardMs: number, news: string | undefined): void {
     const isWalking = day.phase === 'walking';
     this.confidence.say(`Confidence ${'■'.repeat(Math.max(0, day.confidence))}${'□'.repeat(FULL_CONFIDENCE - Math.max(0, day.confidence))}`);
@@ -112,8 +113,8 @@ export class Hud {
     this.drawGoal(day, isWalking, ms);
     this.news.say(isWalking ? news : undefined);
 
-    const arriving = Math.min(1, cardMs / 260);
-    const leaving = Math.max(0, (cardMs - CARD_MS + 260) / 260);
+    const arriving = Math.min(1, cardMs / CARD_SLIDE_MS);
+    const leaving = Math.max(0, (cardMs - CARD_MS + CARD_SLIDE_MS) / CARD_SLIDE_MS);
     this.card.setVisible(isWalking && cardMs < CARD_MS).setY(424 + (1 - arriving) ** 2 * 190 + leaving ** 2 * 240);
   }
 

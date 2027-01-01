@@ -2,7 +2,7 @@
 
 import type { Stage } from '../../core/mission';
 import { CHATTERS, isInCircle, type Chatter } from './chatters';
-import { AFTER_STAIRS, CHAI, CLERK, DEMO_START, ENTRANCE, ROUND_PLACES, distance, fits, isOnStairs, type Place, type Point } from './map';
+import { AFTER_STAIRS, CHAI, CLERK, DEMO_START, ENTRANCE, ROUND_PLACES, distance, fits, isOnStairs, pathTo, type Place, type Point } from './map';
 import {
   HR_QUESTIONS,
   MOODS,
@@ -18,21 +18,25 @@ export const POINTS_NEEDED = 3;
 const QUESTIONS = { 1: 2, 3: 3 } as const;
 
 /** In pixels a second. */
-export const SPEED = 235;
+const SPEED = 235;
 /** Long waits are walked in steps this short, so that nobody walks through a wall. */
 const LONGEST_STEP_MS = 40;
 /** How far the edge of a doorway can push the player over, in pixels. */
 const CORNER_HELP = 28;
+/** The arrows stay this far out of a circle, as a part of its size. */
+const KEEP_AWAY = 1.25;
 /** How close the player must be to use something. */
 const REACH = 72;
 export const BUSY_MS = { chat: 3000, card: 2200, chai: 1800 } as const;
 
 // The whole day runs by one clock. A round can't start before its call, so rushing never wins in under 100 seconds.
 // It can't start after its last call, so no win takes over 150.
-const CALL_MS = { 1: 32_000, 2: 63_000, 3: 90_000 } as const;
-const LAST_CALL_MS = { 1: 44_000, 2: 78_000, 3: 116_000 } as const;
+const CALL_MS = { 1: 32_000, 2: 63_000, 3: 92_000 } as const;
+const LAST_CALL_MS = { 1: 42_000, 2: 76_000, 3: 116_000 } as const;
 /** After a slow round, there is still this long to walk to the next one before the call. */
-const WALK_MS = { 1: 0, 2: 10_000, 3: 6_000 } as const;
+const WALK_MS = { 1: 0, 2: 10_000, 3: 9_000 } as const;
+/** There is always at least this long between the two calls. */
+const BETWEEN_CALLS_MS = 3000;
 const DEMO = { call: 6_000, lastCall: 20_000 } as const;
 
 const REACTION_MS = 3000;
@@ -106,7 +110,7 @@ export interface Day {
   /** Nobody waits for ever. */
   readonly isStruckOff: boolean;
   readonly hasCard: boolean;
-  /** One glass before each round. */
+  /** One glass a day. */
   readonly hadChai: boolean;
   readonly busy?: Busy;
   /** Who has already had their chat. */
@@ -244,7 +248,8 @@ export function nearby(day: Day): 'card' | 'chai' | 'seat' | undefined {
   if (canHaveChai(day) && isNear(day, CHAI)) return 'chai';
   return isAtSeat(day) ? 'seat' : undefined;
 }
-export const canHaveChai = ({ hadChai, confidence }: Day): boolean => !hadChai && confidence < FULL_CONFIDENCE;
+/** The stall is closed before the last round: there would be no time to drink it. */
+export const canHaveChai = ({ stage, hadChai, confidence }: Day): boolean => stage < 3 && !hadChai && confidence < FULL_CONFIDENCE;
 
 /** Uses whatever is nearby: takes the ID card or the chai, or sits down for the round. */
 export function act(day: Day): Day {
@@ -256,6 +261,15 @@ export function act(day: Day): Day {
 
 /** Where to go next. */
 export const goalOf = ({ stage, hasCard }: Day): Place => (hasCard ? ROUND_PLACES[stage].stand : CLERK);
+
+/** Spots along the way to the goal. It goes around people's circles, if there is room. */
+export function wayToGoal(day: Day, most: number): Point[] {
+  const { player, clockMs } = day;
+  const chatters = chattersNow(day).filter(({ floor }) => floor === player.floor);
+  const isBlocked = (spot: Point) => chatters.some((each) => isInCircle(each, clockMs, { ...player, ...spot }, KEEP_AWAY));
+  const around = chatters.length > 0 ? pathTo(player, goalOf(day), most, isBlocked) : [];
+  return around.length > 0 ? around : pathTo(player, goalOf(day), most);
+}
 
 // ---- Rounds ----
 
@@ -383,8 +397,8 @@ function passStage(day: Day): Day {
   const passed = { ...day, stagesPassed: day.stagesPassed + 1 };
   if (day.oneStageOnly || day.stage === 3) return { ...passed, status: 'won' };
   const stage = day.stage === 1 ? 2 : 3;
-  const callMs = Math.max(CALL_MS[stage], day.clockMs + WALK_MS[stage]);
-  return startPhase({ ...passed, stage, callMs, lastCallMs: LAST_CALL_MS[stage], wasLate: false, hadChai: false }, 'walking');
+  const callMs = Math.min(Math.max(CALL_MS[stage], day.clockMs + WALK_MS[stage]), LAST_CALL_MS[stage] - BETWEEN_CALLS_MS);
+  return startPhase({ ...passed, stage, callMs, lastCallMs: LAST_CALL_MS[stage], wasLate: false }, 'walking');
 }
 
 /** Every question starts in a new mood, and it changes during the last two. */

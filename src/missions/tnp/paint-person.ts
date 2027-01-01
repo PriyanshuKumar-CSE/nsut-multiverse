@@ -11,7 +11,7 @@ const WHITE = '#fdfdf8';
 const SIDES = [-1, 1] as const;
 
 /** Makes the picture if needed, and returns its texture name. It is as big as an Avatar. */
-export function personPicture(scene: Phaser.Scene, id: LookId, pose: Pose = 'front'): string {
+function personPicture(scene: Phaser.Scene, id: LookId, pose: Pose = 'front'): string {
   const texture = `tnp-person-${id}-${pose}`;
   makeInkPicture(scene, texture, AVATAR.width, AVATAR.height, (ink) => {
     ink.scale(AVATAR.width / DRAWING.width, AVATAR.height / DRAWING.height);

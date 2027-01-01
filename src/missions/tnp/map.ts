@@ -25,7 +25,7 @@ const X = { left: 480, corridor: 1060, hall: 1320, right: 2100 } as const;
 const MIDDLE = (X.corridor + X.hall) / 2;
 
 const area = (left: number, top: number, right: number, bottom: number): Area => ({ left, top, right, bottom });
-export const contains = ({ left, top, right, bottom }: Area, { x, y }: Point): boolean => x >= left && x <= right && y >= top && y <= bottom;
+const contains = ({ left, top, right, bottom }: Area, { x, y }: Point): boolean => x >= left && x <= right && y >= top && y <= bottom;
 export const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
 
 // ---- Rooms ----
@@ -47,8 +47,8 @@ export const ROOMS: readonly Room[] = [
   room(0, 'tiles', area(X.hall, 600, X.right, 1180)),
   room(0, 'carpet', area(X.left, 120, X.corridor, 540), 'HR', { x: X.corridor, y: 430 }),
   room(0, 'wood', area(X.hall, 120, X.right, 600), 'CONFERENCE ROOM', { x: X.hall, y: 470 }),
-  room(0, 'teal', area(X.left, 540, X.corridor, 860), 'COORDINATOR', { x: X.corridor, y: 730 }),
-  room(0, 'teal', area(X.left, 860, X.corridor, 1180), 'PLACEMENT OFFICER', { x: X.corridor, y: 1050 }),
+  room(0, 'teal', area(X.left, 540, X.corridor, 860), 'OFFICE 2: COORDINATOR', { x: X.corridor, y: 730 }),
+  room(0, 'teal', area(X.left, 860, X.corridor, 1180), 'OFFICE 1: PLACEMENTS', { x: X.corridor, y: 1050 }),
   room(0, 'carpet', area(X.left, 1180, X.corridor, 1640), 'INTERVIEWS 1-4', { x: X.corridor, y: 1450 }),
   room(0, 'carpet', area(X.hall, 1180, X.right, 1640), 'INTERVIEWS 5-8', { x: X.hall, y: 1450 }),
 
@@ -139,10 +139,10 @@ export type Thing =
   | 'desk' | 'meeting' | 'chair' | 'guest' | 'notices' | 'waiting' | 'plant' | 'cooler' | 'cabinet' | 'shelf' | 'sofa' | 'files' | 'printer'
   | 'chai' | 'whiteboard' | 'boxes' | 'counter' | 'stool' | 'standee';
 
-/** How much floor each thing covers: its width, and how far back it goes from its front edge. Chairs don't get in the way. */
-export const FOOTPRINT: Record<Thing, readonly [width: number, deep: number]> = {
-  desk: [116, 40], meeting: [700, 62], chair: [0, 0], guest: [0, 0], notices: [176, 14], waiting: [132, 26], plant: [26, 16], cooler: [30, 22], cabinet: [56, 26],
-  shelf: [96, 22], sofa: [130, 40], files: [34, 20], printer: [54, 32], chai: [110, 40], whiteboard: [110, 12], boxes: [66, 36], counter: [248, 34], stool: [0, 0], standee: [48, 10],
+/** How much floor each thing covers: its width, and how far back it goes from its front edge. Chairs don't get in the way, and nobody fits past the big table. */
+const FOOTPRINT: Record<Thing, readonly [width: number, deep: number]> = {
+  desk: [116, 40], meeting: [740, 62], chair: [0, 0], guest: [0, 0], notices: [176, 30], waiting: [132, 26], plant: [26, 16], cooler: [30, 22], cabinet: [56, 26],
+  shelf: [96, 22], sofa: [130, 40], files: [34, 20], printer: [54, 32], chai: [110, 40], whiteboard: [110, 30], boxes: [66, 36], counter: [248, 34], stool: [0, 0], standee: [48, 10],
 };
 
 /** x is the middle, and y is the front edge. */
@@ -158,7 +158,7 @@ export const FURNITURE: readonly Furniture[] = [
   ...put(0, 'standee', [1096, 1660]),
   ...put(0, 'cooler', [1296, 1290], [1086, 590]),
   ...put(0, 'waiting', [1650, 870], [1810, 870], [1970, 870], [1650, 1010], [1810, 1010], [1970, 1010]),
-  ...put(0, 'notices', [1680, 650], [1190, 162]),
+  ...put(0, 'notices', [1680, 640], [1190, 162]),
   ...put(0, 'shelf', [1860, 640], [1980, 640]),
   // The corner office.
   ...put(0, 'desk', [850, 305]),
@@ -240,13 +240,15 @@ export const ROUND_PLACES: Record<1 | 2 | 3, { readonly stand: Place; readonly s
   2: { stand: { floor: 0, x: 1420, y: 470 }, seat: { x: 1990, y: 264 } },
   3: { stand: { floor: 0, x: 850, y: 420 }, seat: { x: 850, y: 374 } },
 };
+/** The HR asks the first questions in the cubicle, then hurries back to the corner office. */
+export const HR_PLACES: Record<1 | 2 | 3, Point> = { 1: { x: 915, y: 1246 }, 2: { x: 850, y: 258 }, 3: { x: 850, y: 258 } };
 /** Just outside the corner office. */
 export const DEMO_START: Place = { floor: 0, x: 1180, y: 560 };
 
 // ---- Where people can walk ----
 
 /** How much room the player's feet need on each side. */
-export const FEET = { wide: 13, deep: 7 } as const;
+const FEET = { wide: 13, deep: 7 } as const;
 
 const solidWall = ({ from, to }: Wall): Area => area(from.x - WALL.thick / 2, from.y - WALL.thick / 2, to.x + WALL.thick / 2, to.y + WALL.thick / 2);
 const solidThing = ({ thing, x, y }: Furniture): Area => {
@@ -286,6 +288,8 @@ const FAR_AWAY = 0xffff;
 const cellOf = ({ x, y }: Point): number => Math.floor(y / CELL) * COLUMNS + Math.floor(x / CELL);
 const middleOf = (cell: number): Point => ({ x: ((cell % COLUMNS) + 0.5) * CELL, y: (Math.floor(cell / COLUMNS) + 0.5) * CELL });
 
+const MIDDLES: readonly Point[] = Array.from({ length: COLUMNS * ROWS }, (_, cell) => middleOf(cell));
+
 const openCells = new Map<Floor, readonly boolean[]>();
 function openOn(floor: Floor): readonly boolean[] {
   let open = openCells.get(floor);
@@ -300,13 +304,13 @@ function openOn(floor: Floor): readonly boolean[] {
 type Way = Uint16Array;
 const ways = new Map<string, Way>();
 
-function wayTo({ floor, x, y }: Place): Way {
+function wayTo({ floor, x, y }: Place, isBlocked?: (spot: Point) => boolean): Way {
   const name = `${floor}:${x}:${y}`;
-  const known = ways.get(name);
+  const known = isBlocked ? undefined : ways.get(name);
   if (known) return known;
   // The way to anywhere else goes around the stairs.
   const isForStairs = isOnStairs({ x, y });
-  const open = openOn(floor).map((isOpen, cell) => isOpen && (isForStairs || !contains(NEAR_STAIRS, middleOf(cell))));
+  const open = openOn(floor).map((isOpen, cell) => isOpen && (isForStairs || !contains(NEAR_STAIRS, MIDDLES[cell]!)) && !isBlocked?.(MIDDLES[cell]!));
   const way = new Uint16Array(open.length).fill(FAR_AWAY);
   const start = nearestCell({ x, y }, (cell) => open[cell] === true);
   if (start !== undefined) way[start] = 0;
@@ -323,7 +327,7 @@ function wayTo({ floor, x, y }: Place): Way {
       }
     }
   }
-  ways.set(name, way);
+  if (!isBlocked) ways.set(name, way);
   return way;
 }
 
@@ -340,17 +344,21 @@ function nearestCell(spot: Point, isGood: (cell: number) => boolean): number | u
   return undefined;
 }
 
+/** Whether nothing solid is between two spots that are close together. */
+const isClearBetween = (from: Place, to: Point): boolean =>
+  [0.25, 0.5, 0.75].every((part) => fits(from.floor, { x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part }, { wide: 1, deep: 1 }));
+
 /** The next place to walk to. The way to another floor is by the stairs. */
 export const nextPlace = (from: Place, to: Place): Place => (from.floor === to.floor ? to : { floor: from.floor, x: AFTER_STAIRS.x, y: STAIRS_MOUTH.bottom - 12 });
 
-/** Spots along the way, one for each step, until `most` or the end. Empty if there is no way. */
-export function pathTo(from: Place, to: Place, most: number): Point[] {
+/** Spots along the way, one for each step, until `most` or the end. Empty if there is no way. It goes around blocked spots. */
+export function pathTo(from: Place, to: Place, most: number, isBlocked?: (spot: Point) => boolean): Point[] {
   const place = nextPlace(from, to);
-  const way = wayTo(place);
-  const start = nearestCell(from, (near) => way[near] !== FAR_AWAY);
+  const way = wayTo(place, isBlocked);
+  const start = nearestCell(from, (near) => way[near] !== FAR_AWAY && isClearBetween(from, MIDDLES[near]!));
   if (start === undefined) return [];
   let cell: number = start;
-  const path: Point[] = [];
+  const path: Point[] = [middleOf(start)];
   while (path.length < most) {
     let best: number = cell;
     for (const [right, below] of STEPS) {
