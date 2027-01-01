@@ -6,7 +6,7 @@ export const hostelMission: MissionInfo = {
   name: 'Maggi at 2 AM',
   status: 'playable',
   howToPlay:
-    'Sneak past creaky boards for supplies, boil Maggi when footsteps fade, and feed hostel mates while hiding your kettle from the warden.',
+    'Tiptoe with arrows, WASD or the thumbstick, and keep the noise down. Hold Space or the button to boil and to hide, and tap hungry mates or press 1 to 4.',
   demoStage: 2,
   card: {
     name: 'The Warden',

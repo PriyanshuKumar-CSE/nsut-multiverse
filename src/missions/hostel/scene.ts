@@ -1,13 +1,11 @@
 import Phaser from 'phaser';
+import { AVATAR_ORIGIN, avatarPicture, walkingStep } from '../../core/avatar-art';
+import { avatarBack } from '../../core/avatar-back';
+import { currentPlayer } from '../../core/current-player';
+import { FONTS } from '../../core/look';
 import { MissionScene } from '../../core/mission';
-import {
-  isoX,
-  isoY,
-  depthOf,
-  isoRectPoints,
-  isoBoxFaces,
-  shadeColor,
-} from './iso';
+import { DEFAULT_AVATAR, type AvatarId } from '../../core/player';
+import { ISO_ORIGIN_X, isoBoxFaces, isoPoint, isoRectPoints, isoWallPoints, isoX, isoY, shadeColor, type IsoPoint } from './iso';
 import { addMovement } from '../../core/movement';
 import {
   CANVAS_HEIGHT,
@@ -20,8 +18,23 @@ import {
   STAGE1_OBSTACLES,
   stepGame,
   type HostelGameState,
+  type Rect,
   type StageNumber,
 } from './logic';
+
+const WALL_HEIGHT = 84;
+const BANNER_MS = 4000;
+
+/** Furniture is drawn from the back of the room to the front. */
+const depthOfFurniture = (piece: Rect): number => piece.x + piece.w / 2 + piece.y + piece.h / 2;
+
+/** Where something small stands between the furniture: in front of all it has passed, and behind the rest. */
+function depthInRoom(x: number, y: number): number {
+  const passed = STAGE1_OBSTACLES.filter((piece) => x >= piece.x + piece.w || y >= piece.y + piece.h);
+  const ahead = STAGE1_OBSTACLES.filter((piece) => !passed.includes(piece));
+  const nearest = Math.min(...ahead.map(depthOfFurniture));
+  return Math.min(Math.max(1, ...passed.map(depthOfFurniture)) + 1, nearest - 1);
+}
 
 interface MateSlotUI {
   slotIndex: 0 | 1 | 2 | 3;
@@ -44,10 +57,9 @@ class HostelSoundFX {
   private lastWhistleMs = 0;
   private boilGain: GainNode | null = null;
   private boilOsc: OscillatorNode | null = null;
-  private muted = false;
 
   private ensureContext(): AudioContext | null {
-    if (this.muted || typeof window === 'undefined') return null;
+
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext ||
@@ -63,13 +75,6 @@ class HostelSoundFX {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
-  }
-
-  public setMuted(muted: boolean): void {
-    this.muted = muted;
-    if (muted) {
-      this.setBoilingLoop(false);
-    }
   }
 
   public playTone(
@@ -199,7 +204,6 @@ export class HostelScene extends MissionScene {
   private movement!: () => Phaser.Math.Vector2;
   private sfx!: HostelSoundFX;
   private finishedEmitted = false;
-  private builtStage: StageNumber | null = null;
   private sceneClockMs = 0;
 
   // Input flags (reset safely on pause/resume)
@@ -207,7 +211,10 @@ export class HostelScene extends MissionScene {
   private shiftKey?: Phaser.Input.Keyboard.Key;
   private keyH?: Phaser.Input.Keyboard.Key;
   private digitKeys: Phaser.Input.Keyboard.Key[] = [];
-  private pointerHoldingAction = false;
+  /** The finger or mouse that holds the big button. */
+  private holdingPointer: number | undefined;
+  private bannerTimer?: Phaser.Time.TimerEvent;
+  private avatar: AvatarId = DEFAULT_AVATAR;
   private queuedFeedSlot: number | null = null;
 
   // Shared HUD objects
@@ -218,6 +225,7 @@ export class HostelScene extends MissionScene {
   private hudNoisePeakMark!: Phaser.GameObjects.Rectangle;
   private hudNoiseText!: Phaser.GameObjects.Text;
   private bannerContainer!: Phaser.GameObjects.Container;
+  private bannerBack!: Phaser.GameObjects.Rectangle;
   private bannerText!: Phaser.GameObjects.Text;
 
   // Active stage container (cleared cleanly between stages)
@@ -262,29 +270,23 @@ export class HostelScene extends MissionScene {
   private s3MatesFedText!: Phaser.GameObjects.Text;
   private s3MateSlots: MateSlotUI[] = [];
 
-  public preload(): void {
-    if (!this.textures.exists('hostel-card')) {
-      this.load.image('hostel-card', 'assets/hostel/card.svg');
-    }
-  }
-
   public create(): void {
     this.finishedEmitted = false;
-    this.builtStage = null;
     this.sceneClockMs = 0;
-    this.pointerHoldingAction = false;
+    this.holdingPointer = undefined;
     this.queuedFeedSlot = null;
     this.playerSprite = null;
     this.s1ItemContainers = new Map();
     this.s2StepIcons = [];
     this.s3MateSlots = [];
 
+    this.avatar = currentPlayer.read()?.avatar ?? DEFAULT_AVATAR;
     this.generateRuntimeTextures();
 
     this.sfx = new HostelSoundFX();
-    this.gameState = createInitialState({ isDemo: this.isDemo });
+    this.gameState = createInitialState({ isDemo: this.isDemo, startStage: this.startStage });
 
-    this.cameras.main.setBackgroundColor('#0b1120');
+    this.cameras.main.setBackgroundColor('#0b1f24');
 
     // Layers
     this.stageLayer = this.add.container(0, 0).setDepth(10);
@@ -297,9 +299,16 @@ export class HostelScene extends MissionScene {
     this.buildSharedHud();
     this.buildBanner();
 
+    // Listen everywhere, because the finger may slide off the button before it lifts.
+    const letGo = (pointer: Phaser.Input.Pointer): void => {
+      if (pointer.id === this.holdingPointer) this.holdingPointer = undefined;
+    };
+    this.input.on('pointerup', letGo);
+    this.input.on('pointerupoutside', letGo);
+
     // Pause / Resume / Shutdown lifecycle handlers for Random Events & clean restarts
     const onPause = (): void => {
-      this.pointerHoldingAction = false;
+      this.holdingPointer = undefined;
       this.queuedFeedSlot = null;
       this.sfx.pause();
       if (this.input.keyboard) {
@@ -308,7 +317,7 @@ export class HostelScene extends MissionScene {
     };
 
     const onResume = (): void => {
-      this.pointerHoldingAction = false;
+      this.holdingPointer = undefined;
       this.queuedFeedSlot = null;
       if (this.input.keyboard) {
         this.input.keyboard.resetKeys();
@@ -319,7 +328,7 @@ export class HostelScene extends MissionScene {
       this.events.off(Phaser.Scenes.Events.PAUSE, onPause);
       this.events.off(Phaser.Scenes.Events.RESUME, onResume);
       this.sfx.destroy();
-      this.pointerHoldingAction = false;
+      this.holdingPointer = undefined;
       this.queuedFeedSlot = null;
     };
 
@@ -344,12 +353,12 @@ export class HostelScene extends MissionScene {
     const screenVec =
       this.gameState.stage === 1 ? this.movement() : { x: 0, y: 0 };
     // Iso projection: screen-space input -> room-space movement axes
-    const moveVec = { x: screenVec.x + screenVec.y, y: screenVec.y - screenVec.x };
+    const moveVec = { x: (screenVec.x + screenVec.y) / Math.SQRT2, y: (screenVec.y - screenVec.x) / Math.SQRT2 };
     const holdKey =
       Boolean(this.spaceKey?.isDown) ||
       (this.gameState.stage === 3 &&
         (Boolean(this.shiftKey?.isDown) || Boolean(this.keyH?.isDown)));
-    const holdAction = this.pointerHoldingAction || holdKey;
+    const holdAction = this.holdingPointer !== undefined || holdKey;
 
     const feedSlot = this.queuedFeedSlot;
     this.queuedFeedSlot = null;
@@ -370,11 +379,6 @@ export class HostelScene extends MissionScene {
     // Handle stage advancement
     if (this.gameState.status === 'playing' && this.gameState.stage !== prevStage) {
       this.enterStage(this.gameState.stage);
-      const clearMsg =
-        this.gameState.stage === 2
-          ? 'STAGE 1 CLEAR! Kettle plugged in — boil it quietly!'
-          : 'MAGGI READY! Share with mates & HIDE from the Warden!';
-      this.showBanner(clearMsg, 1800);
     }
 
     this.renderHud();
@@ -401,35 +405,17 @@ export class HostelScene extends MissionScene {
   }
 
   private generateRuntimeTextures(): void {
-    // Player sprite (2 AM hostel student in hoodie)
-    if (!this.textures.exists('hostel-player')) {
-      const g = this.make.graphics({ x: 0, y: 0 });
-      g.fillStyle(0x38bdf8, 1);
-      g.fillRoundedRect(4, 14, 28, 22, 8);
-      g.lineStyle(2, 0x0f172a, 1);
-      g.strokeRoundedRect(4, 14, 28, 22, 8);
-      g.fillStyle(0xfde68a, 1);
-      g.fillCircle(18, 12, 10);
-      g.strokeCircle(18, 12, 10);
-      // Eyes
-      g.fillStyle(0x0f172a, 1);
-      g.fillCircle(14, 11, 2);
-      g.fillCircle(22, 11, 2);
-      g.generateTexture('hostel-player', 36, 38);
-      g.destroy();
-    }
-
     // Electric Kettle sprite
     if (!this.textures.exists('hostel-kettle')) {
       const g = this.make.graphics({ x: 0, y: 0 });
-      g.fillStyle(0xcbd5e1, 1);
+      g.fillStyle(0xfff5dc, 1);
       g.fillRoundedRect(8, 10, 26, 26, 5);
-      g.lineStyle(2, 0x0f172a, 1);
+      g.lineStyle(2, 0x0b1f24, 1);
       g.strokeRoundedRect(8, 10, 26, 26, 5);
-      g.fillStyle(0x334155, 1);
+      g.fillStyle(0x1d4a53, 1);
       g.fillRect(10, 6, 22, 6);
       // Handle
-      g.lineStyle(4, 0x1e293b, 1);
+      g.lineStyle(4, 0x12333a, 1);
       g.strokeRoundedRect(32, 14, 8, 16, 4);
       // Red power dot
       g.fillStyle(0xef4444, 1);
@@ -441,7 +427,7 @@ export class HostelScene extends MissionScene {
     // Maggi Packet sprite (iconic yellow & red)
     if (!this.textures.exists('hostel-maggi')) {
       const g = this.make.graphics({ x: 0, y: 0 });
-      g.fillStyle(0xfacc15, 1);
+      g.fillStyle(0xffcb40, 1);
       g.fillRoundedRect(4, 6, 32, 28, 5);
       g.lineStyle(2, 0x713f12, 1);
       g.strokeRoundedRect(4, 6, 32, 28, 5);
@@ -494,63 +480,59 @@ export class HostelScene extends MissionScene {
   private buildSharedHud(): void {
     // Top bar background (0..70px)
     const hudBg = this.add
-      .rectangle(CANVAS_WIDTH / 2, 34, CANVAS_WIDTH, 68, 0x0f172a, 0.96)
+      .rectangle(CANVAS_WIDTH / 2, 34, CANVAS_WIDTH, 68, 0x0b1f24, 0.96)
       .setDepth(800);
     const hudLine = this.add
-      .rectangle(CANVAS_WIDTH / 2, 68, CANVAS_WIDTH, 2, 0x334155, 1)
+      .rectangle(CANVAS_WIDTH / 2, 68, CANVAS_WIDTH, 2, 0x1d4a53, 1)
       .setDepth(801);
     void hudBg;
     void hudLine;
 
     this.hudStageText = this.add
       .text(20, 12, 'STAGE 1 / 3', {
-        fontFamily: 'system-ui, -apple-system, sans-serif',
+        fontFamily: FONTS.body,
         fontSize: '15px',
-        fontStyle: 'bold',
-        color: '#fbbf24',
+        color: '#ffcb40',
       })
       .setDepth(810);
 
     this.hudObjectiveText = this.add
       .text(20, 36, 'Collect Kettle, Maggi & Water — avoid CREAKY tiles!', {
-        fontFamily: 'system-ui, -apple-system, sans-serif',
+        fontFamily: FONTS.body,
         fontSize: '14px',
-        color: '#e2e8f0',
+        color: '#fff5dc',
       })
       .setDepth(810);
 
     // Timer block (center-right)
     this.add
       .text(566, 12, 'TIME LEFT', {
-        fontFamily: 'system-ui, -apple-system, sans-serif',
-        fontSize: '11px',
-        fontStyle: 'bold',
-        color: '#94a3b8',
+        fontFamily: FONTS.body,
+        fontSize: '12px',
+        color: '#a9c8c6',
       })
       .setDepth(810);
 
     this.hudTimerText = this.add
       .text(566, 28, '35.0s', {
-        fontFamily: 'monospace',
+        fontFamily: FONTS.body,
         fontSize: '24px',
-        fontStyle: 'bold',
-        color: '#f8fafc',
+        color: '#fff5dc',
       })
       .setDepth(810);
 
     // Noise Meter (top-right, accessible text + bar + peak marker)
     this.hudNoiseText = this.add
       .text(692, 12, 'NOISE: 0 / 100 · QUIET', {
-        fontFamily: 'system-ui, -apple-system, sans-serif',
+        fontFamily: FONTS.body,
         fontSize: '12px',
-        fontStyle: 'bold',
-        color: '#34d399',
+        color: '#7aeacd',
       })
       .setDepth(810);
 
     this.add
-      .rectangle(816, 44, 248, 20, 0x1e293b, 1)
-      .setStrokeStyle(2, 0x475569)
+      .rectangle(816, 44, 248, 20, 0x12333a, 1)
+      .setStrokeStyle(2, 0x2c6470)
       .setDepth(809);
 
     this.hudNoiseFill = this.add
@@ -559,7 +541,7 @@ export class HostelScene extends MissionScene {
       .setDepth(810);
 
     this.hudNoisePeakMark = this.add
-      .rectangle(694, 44, 3, 22, 0xfef08a, 0.9)
+      .rectangle(694, 44, 3, 22, 0xffe08a, 0.9)
       .setOrigin(0.5)
       .setDepth(811);
   }
@@ -570,40 +552,38 @@ export class HostelScene extends MissionScene {
       .setDepth(920)
       .setVisible(false);
 
-    const bg = this.add
-      .rectangle(0, 0, 620, 44, 0x0f172a, 0.94)
-      .setStrokeStyle(2, 0xfbbf24, 1);
+    this.bannerBack = this.add
+      .rectangle(0, 0, 700, 44, 0x0b1f24, 0.94)
+      .setStrokeStyle(2, 0xffcb40, 1);
 
     this.bannerText = this.add
       .text(0, 0, '', {
-        fontFamily: 'system-ui, -apple-system, sans-serif',
+        fontFamily: FONTS.body,
         fontSize: '16px',
-        fontStyle: 'bold',
-        color: '#fef3c7',
+        color: '#fff5dc',
       })
       .setOrigin(0.5);
 
-    this.bannerContainer.add([bg, this.bannerText]);
+    this.bannerContainer.add([this.bannerBack, this.bannerText]);
   }
 
-  private showBanner(message: string, durationMs = 1800): void {
-    this.bannerText.setText(message);
+  /** `y` and `width` keep it off whatever matters in this stage. */
+  private showBanner(message: string, { y, width }: { y: number; width: number }): void {
+    this.bannerText.setText(message).setAlign('center').setWordWrapWidth(width - 30);
+    this.bannerBack.setSize(width, this.bannerText.height + 24).setOrigin(0.5);
+    this.bannerContainer.setY(y);
     this.bannerContainer.setVisible(true);
     this.bannerContainer.setAlpha(1);
 
-    this.time.delayedCall(durationMs, () => {
-      if (this.bannerContainer && this.bannerContainer.active) {
-        this.bannerContainer.setVisible(false);
-      }
-    });
+    this.bannerTimer?.remove();
+    this.bannerTimer = this.time.delayedCall(BANNER_MS, () => this.bannerContainer.setVisible(false));
   }
 
-  private spawnFloatingText(x: number, y: number, text: string, color = '#fef08a'): void {
+  private spawnFloatingText(x: number, y: number, text: string, color = '#ffe08a'): void {
     const label = this.add
       .text(x, y, text, {
-        fontFamily: 'system-ui, -apple-system, sans-serif',
+        fontFamily: FONTS.body,
         fontSize: '15px',
-        fontStyle: 'bold',
         color,
         stroke: '#020617',
         strokeThickness: 4,
@@ -624,8 +604,7 @@ export class HostelScene extends MissionScene {
   }
 
   private enterStage(stage: StageNumber): void {
-    this.builtStage = stage;
-    this.pointerHoldingAction = false;
+    this.holdingPointer = undefined;
     this.queuedFeedSlot = null;
     this.sfx.setBoilingLoop(false);
 
@@ -642,215 +621,206 @@ export class HostelScene extends MissionScene {
 
     if (stage === 1) {
       this.buildStage1();
-      this.showBanner('2 AM HOSTEL: Grab Kettle, Maggi & Water — then Plug In!', 2400);
+      this.showBanner('2 AM HOSTEL: Grab Kettle, Maggi & Water — then Plug In!', { y: 106, width: 560 });
     } else if (stage === 2) {
       this.buildStage2();
       const msg = this.isDemo
-        ? 'DEMO STAGE 2: Hold SPACE or Button to Boil — Release when Warden passes!'
-        : 'STAGE 2: Hold SPACE or Button to Boil — Watch Corridor Footsteps!';
-      this.showBanner(msg, 2400);
+        ? 'Hold SPACE or the button to boil. Stop when the warden comes!'
+        : 'STAGE 1 CLEAR! Now hold SPACE or the button to boil. Stop when the warden comes!';
+      this.showBanner(msg, { y: 236, width: 700 });
     } else {
       this.buildStage3();
-      this.showBanner('BOSS STAGE: Tap hungry mates (or 1-4) · Hold SPACE/Button to HIDE!', 2400);
+      this.showBanner('MAGGI READY! Tap mates to share (or 1-4). Hold SPACE or the button to hide!', { y: 216, width: 400 });
     }
   }
 
-  private buildStage1(): void {
+  private paintRoom(): Phaser.GameObjects.GameObject[] {
     const r = ROOM_BOUNDS;
+    const corner = { x: r.x, y: r.y };
+    const room = this.add.graphics();
+    const fill = (colour: number, points: IsoPoint[], edge?: number): void => {
+      room.fillStyle(colour, 1).fillPoints(points, true);
+      if (edge !== undefined) room.lineStyle(2, edge, 1).strokePoints(points, true);
+    };
 
-    // ---- Isometric floor (diamond) ----
-    const floorGfx = this.add.graphics();
-    floorGfx.fillStyle(0x162033, 1);
-    floorGfx.fillPoints(isoRectPoints(r.x, r.y, r.w, r.h), true);
-    floorGfx.lineStyle(4, 0x475569, 1);
-    floorGfx.strokePoints(isoRectPoints(r.x, r.y, r.w, r.h), true);
-    this.stageLayer.add(floorGfx);
-
-    // ---- Back walls (two raised faces along the far edges) ----
-    const wallH = 74;
-    const wallGfx = this.add.graphics();
-    // Wall along top edge (y = r.y): from (r.x,r.y) to (r.x+r.w, r.y)
-    const wA = [isoX(r.x, r.y), isoY(r.x, r.y)] as const;
-    const wB = [isoX(r.x + r.w, r.y), isoY(r.x + r.w, r.y)] as const;
-    wallGfx.fillStyle(0x1f2b42, 1);
-    wallGfx.fillPoints(
-      [wA[0], wA[1] - wallH, wB[0], wB[1] - wallH, wB[0], wB[1], wA[0], wA[1]],
-      true,
-    );
-    wallGfx.lineStyle(2, 0x475569, 1);
-    wallGfx.strokePoints(
-      [wA[0], wA[1] - wallH, wB[0], wB[1] - wallH, wB[0], wB[1], wA[0], wA[1]],
-      true,
-    );
-    // Wall along left edge (x = r.x): from (r.x,r.y) to (r.x, r.y+r.h)
-    const wC = [isoX(r.x, r.y + r.h), isoY(r.x, r.y + r.h)] as const;
-    wallGfx.fillStyle(0x18233a, 1);
-    wallGfx.fillPoints(
-      [wA[0], wA[1] - wallH, wC[0], wC[1] - wallH, wC[0], wC[1], wA[0], wA[1]],
-      true,
-    );
-    wallGfx.lineStyle(2, 0x475569, 1);
-    wallGfx.strokePoints(
-      [wA[0], wA[1] - wallH, wC[0], wC[1] - wallH, wC[0], wC[1], wA[0], wA[1]],
-      true,
-    );
-    this.stageLayer.add(wallGfx);
-
-    // ---- Iso floor tile grid ----
-    const grid = this.add.graphics();
-    grid.lineStyle(1, 0x1e293b, 0.9);
-    for (let x = r.x; x <= r.x + r.w; x += 52) {
-      grid.lineBetween(isoX(x, r.y), isoY(x, r.y), isoX(x, r.y + r.h), isoY(x, r.y + r.h));
+    // Walls along the two far edges, and a strip at the bottom of each
+    const ends = [{ x: r.x + r.w, y: r.y }, { x: r.x, y: r.y + r.h }];
+    for (const [i, end] of ends.entries()) {
+      fill([0x2c6470, 0x245561][i]!, isoWallPoints(corner, end, WALL_HEIGHT), 0x12333a);
+      fill([0x1d4a53, 0x183f48][i]!, isoWallPoints(corner, end, 9));
+      fill(0xa9c8c6, isoWallPoints(corner, end, WALL_HEIGHT, WALL_HEIGHT - 4));
     }
-    for (let y = r.y; y <= r.y + r.h; y += 52) {
-      grid.lineBetween(isoX(r.x, y), isoY(r.x, y), isoX(r.x + r.w, y), isoY(r.x + r.w, y));
+
+    // Floor tiles, and moonlight from the window
+    fill(0x29525c, isoRectPoints(r.x, r.y, r.w, r.h), 0x12333a);
+    const TILE = 52;
+    for (let x = 0; x * TILE < r.w; x++) {
+      for (let y = 0; y * TILE < r.h; y++) {
+        if ((x + y) % 2) continue;
+        const [left, top] = [x * TILE, y * TILE];
+        fill(0x2f5c66, isoRectPoints(r.x + left, r.y + top, Math.min(TILE, r.w - left), Math.min(TILE, r.h - top)));
+      }
     }
-    this.stageLayer.add(grid);
+    room.fillStyle(0xfff5dc, 0.1).fillPoints([isoPoint(600, r.y), isoPoint(690, r.y), isoPoint(560, 400), isoPoint(430, 400)], true);
 
-    // ---- Corridor door (on the top wall) ----
-    const doorCx = 350;
-    const doorGfx = this.add.graphics();
-    const dH = 56;
-    doorGfx.fillStyle(0x92400e, 1);
-    doorGfx.fillPoints(
-      [
-        isoX(doorCx - 41, r.y), isoY(doorCx - 41, r.y),
-        isoX(doorCx + 41, r.y), isoY(doorCx + 41, r.y),
-        isoX(doorCx + 41, r.y), isoY(doorCx + 41, r.y) - dH,
-        isoX(doorCx - 41, r.y), isoY(doorCx - 41, r.y) - dH,
-      ],
-      true,
-    );
-    doorGfx.lineStyle(2, 0xfbbf24, 1);
-    doorGfx.strokePoints(
-      [
-        isoX(doorCx - 41, r.y), isoY(doorCx - 41, r.y),
-        isoX(doorCx + 41, r.y), isoY(doorCx + 41, r.y),
-        isoX(doorCx + 41, r.y), isoY(doorCx + 41, r.y) - dH,
-        isoX(doorCx - 41, r.y), isoY(doorCx - 41, r.y) - dH,
-      ],
-      true,
-    );
-    this.stageLayer.add(doorGfx);
-    const doorTxt = this.add
-      .text(isoX(doorCx, r.y), isoY(doorCx, r.y) - dH - 12, 'CORRIDOR DOOR', {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '10px',
-        fontStyle: 'bold',
-        color: '#94a3b8',
-      })
-      .setOrigin(0.5);
-    this.stageLayer.add(doorTxt);
+    // Window with the moon, the corridor door, and a poster
+    const onWall = (from: number, to: number, high: number, low: number) =>
+      isoWallPoints({ x: from, y: r.y }, { x: to, y: r.y }, high, low);
+    fill(0x0b1f24, onWall(600, 690, 64, 26), 0xa9c8c6);
+    const moon = isoPoint(660, r.y, 50);
+    room.fillStyle(0xfff5dc, 1).fillCircle(moon.x, moon.y, 7);
+    fill(0x8a5230, onWall(309, 391, 62, 0), 0xffcb40);
+    const knob = isoPoint(380, r.y, 28);
+    room.fillStyle(0xffcb40, 1).fillCircle(knob.x, knob.y, 3);
+    fill(0xff957a, isoWallPoints({ x: r.x, y: 250 }, { x: r.x, y: 310 }, 60, 24), 0x12333a);
 
-    // ---- Creaky floorboards (iso diamonds + crack lines + label) ----
-    const creakGfx = this.add.graphics();
+    const signs: Phaser.GameObjects.GameObject[] = [this.smallLabel(isoPoint(350, r.y, 76), 'CORRIDOR')];
+
     for (const tile of STAGE1_CREAKY_TILES) {
-      creakGfx.fillStyle(0x451a03, 0.78);
-      creakGfx.fillPoints(isoRectPoints(tile.x, tile.y, tile.w, tile.h), true);
-      creakGfx.lineStyle(2, 0xf59e0b, 0.75);
-      creakGfx.strokePoints(isoRectPoints(tile.x, tile.y, tile.w, tile.h), true);
-      creakGfx.lineStyle(2, 0xfde68a, 0.45);
-      creakGfx.lineBetween(
-        isoX(tile.x + 12, tile.y + 12), isoY(tile.x + 12, tile.y + 12),
-        isoX(tile.x + tile.w - 14, tile.y + tile.h - 12), isoY(tile.x + tile.w - 14, tile.y + tile.h - 12),
-      );
-      creakGfx.lineBetween(
-        isoX(tile.x + 26, tile.y + tile.h - 10), isoY(tile.x + 26, tile.y + tile.h - 10),
-        isoX(tile.x + tile.w - 22, tile.y + 10), isoY(tile.x + tile.w - 22, tile.y + 10),
-      );
-      const lbl = this.add
-        .text(isoX(tile.x + tile.w / 2, tile.y + tile.h / 2), isoY(tile.x + tile.w / 2, tile.y + tile.h / 2), 'CREAK!', {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '10px',
-          fontStyle: 'bold',
-          color: '#fde68a',
-        })
-        .setOrigin(0.5);
-      this.stageLayer.add(lbl);
+      // Loose planks with gaps and a crack, so they don't depend on colour
+      fill(0x8a5230, isoRectPoints(tile.x, tile.y, tile.w, tile.h), 0xffcb40);
+      room.lineStyle(2, 0x4a2a18, 1);
+      for (const part of [0.33, 0.67]) {
+        const y = tile.y + tile.h * part;
+        room.lineBetween(isoX(tile.x, y), isoY(tile.x, y), isoX(tile.x + tile.w, y), isoY(tile.x + tile.w, y));
+      }
+      signs.push(this.smallLabel(isoPoint(tile.x + tile.w / 2, tile.y + tile.h / 2), 'CREAK!', '#ffcb40'));
     }
-    this.stageLayer.add(creakGfx);
-    this.stageLayer.sendToBack(creakGfx);
-    this.stageLayer.sendToBack(grid);
-    this.stageLayer.sendToBack(floorGfx);
+    return [room, ...signs];
+  }
+
+  private smallLabel({ x, y }: IsoPoint, words: string, colour = '#fff5dc'): Phaser.GameObjects.Text {
+    return this.add
+      .text(x, y, words, { fontFamily: FONTS.body, fontSize: '12px', color: colour, stroke: '#0b1f24', strokeThickness: 4 })
+      .setOrigin(0.5);
+  }
+
+  /** Paints a box, and returns its picture so more can be painted on it. */
+  private paintBox(art: Phaser.GameObjects.Graphics, box: Rect, high: number, colour: number, low = 0): void {
+    const faces = isoBoxFaces(box.x, box.y, box.w, box.h, high, low);
+    for (const [points, shade] of [[faces.left, 0.72], [faces.right, 0.56], [faces.top, 1]] as const) {
+      art.fillStyle(shadeColor(colour, shade), 1).fillPoints(points, true);
+      art.lineStyle(1.5, 0x0b1f24, 0.7).strokePoints(points, true);
+    }
+  }
+
+  private paintFurniture(piece: Rect): Phaser.GameObjects.Container {
+    const art = this.add.graphics();
+    art.fillStyle(0x0b1f24, 0.28).fillPoints(isoRectPoints(piece.x - 4, piece.y + 6, piece.w + 12, piece.h + 8), true);
+    let top = 30;
+    const bed = (high: number, blanket: number): void => {
+      this.paintBox(art, piece, high - 10, 0x8a5230, high - 20);
+      this.paintBox(art, piece, high, 0xfff5dc, high - 10);
+      this.paintBox(art, { ...piece, x: piece.x + piece.w * 0.34, w: piece.w * 0.66 }, high + 2, blanket, high - 10);
+      this.paintBox(art, { x: piece.x + 6, y: piece.y + 10, w: 24, h: piece.h - 20 }, high + 6, 0xa9c8c6, high);
+    };
+    if (piece.label === 'BUNK BED') {
+      for (const [x, y] of [[0, 0], [piece.w - 7, 0], [0, piece.h - 7], [piece.w - 7, piece.h - 7]] as const) {
+        this.paintBox(art, { x: piece.x + x, y: piece.y + y, w: 7, h: 7 }, 58, 0x6b3d22);
+      }
+      bed(24, 0xff957a);
+      bed(60, 0x7aeacd);
+      top = 68;
+    } else if (piece.label === 'ROOMIE BED') {
+      bed(24, 0x3b8ea5);
+      // The roommate, asleep
+      const head = isoPoint(piece.x + 20, piece.y + piece.h / 2, 36);
+      art.fillStyle(0xd99a6c, 1).fillCircle(head.x, head.y, 8).fillStyle(0x2b1a14, 1).fillEllipse(head.x - 3, head.y - 5, 15, 9);
+      this.paintBox(art, { x: piece.x + 42, y: piece.y + 16, w: piece.w - 52, h: piece.h - 30 }, 34, 0x3b8ea5, 26);
+      top = 40;
+    } else if (piece.label === 'ALMIRAH') {
+      this.paintBox(art, piece, 92, 0x9fb3b8);
+      art.lineStyle(2, 0x0b1f24, 0.7);
+      const [a, b] = [isoPoint(piece.x + piece.w, piece.y + piece.h / 2, 90), isoPoint(piece.x + piece.w, piece.y + piece.h / 2, 3)];
+      art.lineBetween(a.x, a.y, b.x, b.y);
+      top = 92;
+    } else if (piece.label === 'STUDY DESK') {
+      this.paintBox(art, piece, 34, 0xa8683a);
+      for (const [x, y, colour] of [[14, 12, 0xff957a], [50, 20, 0x7aeacd], [88, 14, 0xfff5dc]] as const) {
+        this.paintBox(art, { x: piece.x + x, y: piece.y + y, w: 26, h: 20 }, 40, colour, 34);
+      }
+      top = 42;
+    } else {
+      this.paintBox(art, piece, 30, 0x3f6f4f);
+      for (const x of [0.25, 0.75]) this.paintBox(art, { x: piece.x + piece.w * x - 4, y: piece.y, w: 8, h: piece.h }, 32, 0xffcb40);
+      top = 32;
+    }
+    // The bed's name goes on its near side, so it doesn't cover the plug.
+    const isBed = piece.label === 'ROOMIE BED';
+    const spot = isBed ? isoPoint(piece.x + piece.w / 2, piece.y + piece.h, 2) : isoPoint(piece.x + piece.w / 2, piece.y + piece.h / 2, top + 14);
+    const sign = this.smallLabel(spot, piece.label ?? '');
+    return this.add.container(0, 0, [art, sign]).setDepth(depthOfFurniture(piece));
+  }
+
+  /** The wall and floor behind the desk in Stages 2 and 3. */
+  private paintCorner(top: number, bottom: number): Phaser.GameObjects.Graphics {
+    const [left, width] = [32, CANVAS_WIDTH - 64];
+    const floor = top + (bottom - top) * 0.52;
+    const art = this.add.graphics();
+    art.fillStyle(0x2c6470, 1).fillRect(left, top, width, floor - top);
+    art.fillStyle(0x245561, 1);
+    for (let x = left; x < left + width; x += 64) art.fillRect(x, top, 32, floor - top);
+    art.fillStyle(0x29525c, 1).fillRect(left, floor, width, bottom - floor);
+    art.lineStyle(2, 0x356672, 1);
+    for (let x = -2; x <= 2; x++) art.lineBetween(480 + x * 130, floor, 480 + x * 190, bottom);
+    art.lineBetween(left, floor + (bottom - floor) * 0.45, left + width, floor + (bottom - floor) * 0.45);
+    art.fillStyle(0x183f48, 1).fillRect(left, floor - 8, width, 8);
+    return art.lineStyle(3, 0x12333a, 1).strokeRect(left, top, width, bottom - top);
+  }
+
+  private paintDesk(x: number, y: number, w: number, h: number, high: number): Phaser.GameObjects.Graphics {
+    const art = this.add.graphics().setX(CANVAS_WIDTH / 2 - ISO_ORIGIN_X); // these stages are centred on the screen
+    art.fillStyle(0x0b1f24, 0.3).fillPoints(isoRectPoints(x - 8, y + 10, w + 24, h + 14), true);
+    this.paintBox(art, { x, y, w, h }, high, 0xa8683a);
+    return art;
+  }
+
+  private buildStage1(): void {
+    this.stageLayer.add(this.paintRoom());
 
     this.s1CreakHighlight = this.add.graphics();
     this.stageLayer.add(this.s1CreakHighlight);
-
-    // ---- Solid furniture as extruded iso boxes (depth-sorted) ----
-    const obsDepths = STAGE1_OBSTACLES.map((o) => depthOf(o.x + o.w, o.y + o.h));
-    const order = STAGE1_OBSTACLES.map((o, i) => ({ o, i })).sort((a, b) => obsDepths[a.i]! - obsDepths[b.i]!);
-    for (const { o } of order) {
-      const h = o.label === 'ALMIRAH' ? 66 : o.label === 'BUNK BED' || o.label === 'ROOMIE BED' ? 26 : 34;
-      const faces = isoBoxFaces(o.x, o.y, o.w, o.h, h);
-      const base = o.label === 'ALMIRAH' ? 0x78716c : o.label === 'STUDY DESK' ? 0x92400e : 0x475569;
-      const gfx = this.add.graphics();
-      gfx.fillStyle(shadeColor(base, 0.62), 1);
-      gfx.fillPoints(faces.left, true);
-      gfx.fillStyle(shadeColor(base, 0.8), 1);
-      gfx.fillPoints(faces.right, true);
-      gfx.fillStyle(shadeColor(base, 1.25), 1);
-      gfx.fillPoints(faces.top, true);
-      gfx.lineStyle(2, 0x0f172a, 1);
-      gfx.strokePoints(faces.top, true);
-      gfx.strokePoints(faces.left, true);
-      gfx.strokePoints(faces.right, true);
-      gfx.lineStyle(2, 0x94a3b8, 0.7);
-      gfx.strokePoints(faces.top, true);
-      this.stageLayer.add(gfx);
-      const label = this.add
-        .text(isoX(o.x + o.w / 2, o.y + o.h / 2), isoY(o.x + o.w / 2, o.y + o.h / 2) - h - 8, o.label ?? '', {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '11px',
-          fontStyle: 'bold',
-          color: '#cbd5e1',
-        })
-        .setOrigin(0.5);
-      this.stageLayer.add(label);
-    }
 
     // ---- Power socket (iso ring on floor under desk) ----
     this.s1PlugContainer = this.add.container(isoX(PLUG_POINT.x, PLUG_POINT.y), isoY(PLUG_POINT.x, PLUG_POINT.y));
     this.s1PlugRing = this.add
       .ellipse(0, 0, PLUG_POINT.radius * 1.7, PLUG_POINT.radius * 0.85, 0x10b981, 0.16)
-      .setStrokeStyle(3, 0x64748b, 0.8);
+      .setStrokeStyle(3, 0x6f9499, 0.8);
     const plugBox = this.add
-      .rectangle(0, -10, 26, 18, 0xf8fafc, 1)
-      .setStrokeStyle(2, 0x0f172a);
+      .rectangle(0, -10, 26, 18, 0xfff5dc, 1)
+      .setStrokeStyle(2, 0x0b1f24);
     const plugDots = this.add
       .text(0, -11, ': :', {
-        fontFamily: 'monospace',
-        fontSize: '11px',
-        fontStyle: 'bold',
-        color: '#0f172a',
+        fontFamily: FONTS.body,
+        fontSize: '12px',
+        color: '#0b1f24',
       })
       .setOrigin(0.5);
     const plugLabel = this.add
-      .text(0, 18, 'PLUG SOCKET', {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '10px',
-        fontStyle: 'bold',
-        color: '#94a3b8',
+      .text(0, -30, 'PLUG SOCKET', {
+        fontFamily: FONTS.body,
+        fontSize: '12px',
+        color: '#a9c8c6',
       })
       .setOrigin(0.5);
     this.s1PlugContainer.add([this.s1PlugRing, plugBox, plugDots, plugLabel]);
-    this.stageLayer.add(this.s1PlugContainer);
+    this.stageLayer.add(this.s1PlugContainer.setDepth(depthInRoom(PLUG_POINT.x, PLUG_POINT.y)));
 
     // ---- 3 collectible items (iso positions, depth-sorted) ----
     for (const item of this.gameState.items) {
       const c = this.add.container(isoX(item.x, item.y), isoY(item.x, item.y));
-      c.setDepth(depthOf(item.x, item.y));
+      c.setDepth(depthInRoom(item.x, item.y));
       const ring = this.add
-        .ellipse(0, 0, 52, 26, 0xfbbf24, 0.18)
-        .setStrokeStyle(2, 0xfbbf24, 0.9);
+        .ellipse(0, 0, 52, 26, 0xffcb40, 0.18)
+        .setStrokeStyle(2, 0xffcb40, 0.9);
       const texKey = `hostel-${item.id}`;
       const sprite = this.add.image(0, -14, texKey).setScale(1);
       const lbl = this.add
         .text(0, 16, item.label.toUpperCase(), {
-          fontFamily: 'system-ui, sans-serif',
-          fontSize: '11px',
-          fontStyle: 'bold',
-          color: '#fef08a',
-          backgroundColor: '#0f172a',
+          fontFamily: FONTS.body,
+          fontSize: '12px',
+            color: '#ffe08a',
+          backgroundColor: '#0b1f24',
           padding: { x: 4, y: 2 },
         })
         .setOrigin(0.5);
@@ -865,25 +835,27 @@ export class HostelScene extends MissionScene {
       isoY(this.gameState.playerX, this.gameState.playerY),
       170,
       85,
-      0xfef3c7,
+      0xfff5dc,
       0.08,
     );
     this.stageLayer.add(this.s1Glow);
 
     this.playerSprite = this.add
-      .sprite(isoX(this.gameState.playerX, this.gameState.playerY), isoY(this.gameState.playerX, this.gameState.playerY), 'hostel-player')
-      .setScale(1.15);
+      .sprite(0, 0, avatarPicture(this, this.avatar))
+      .setOrigin(AVATAR_ORIGIN.x, AVATAR_ORIGIN.y);
     this.stageLayer.add(this.playerSprite);
+
+    // Furniture goes in last, and the layer is sorted by depth while the player walks.
+    for (const piece of STAGE1_OBSTACLES) this.stageLayer.add(this.paintFurniture(piece));
     this.setPlayer(this.playerSprite);
 
     // ---- HUD strips ----
     this.s1ChecklistText = this.add
       .text(CANVAS_WIDTH - 24, CANVAS_HEIGHT - 22, '[ ] Kettle   [ ] Maggi   [ ] Water', {
-        fontFamily: 'system-ui, sans-serif',
+        fontFamily: FONTS.body,
         fontSize: '14px',
-        fontStyle: 'bold',
-        color: '#fef3c7',
-        backgroundColor: '#0f172a',
+        color: '#fff5dc',
+        backgroundColor: '#0b1f24',
         padding: { x: 10, y: 4 },
       })
       .setOrigin(1, 0.5)
@@ -891,10 +863,10 @@ export class HostelScene extends MissionScene {
     this.stageLayer.add(this.s1ChecklistText);
 
     this.s1CreakHintText = this.add
-      .text(CANVAS_WIDTH / 2, CANVAS_HEIGHT - 22, 'WASD / Arrows or Touch Stick to tiptoe', {
-        fontFamily: 'system-ui, sans-serif',
+      .text(330, CANVAS_HEIGHT - 22, 'Arrows, WASD or thumbstick to tiptoe', {
+        fontFamily: FONTS.body,
         fontSize: '13px',
-        color: '#94a3b8',
+        color: '#a9c8c6',
       })
       .setOrigin(0.5)
       .setDepth(820);
@@ -903,13 +875,14 @@ export class HostelScene extends MissionScene {
 
   private renderStage1(_dt: number): void {
     const s = this.gameState;
+    const feet = isoPoint(s.playerX, s.playerY);
     if (this.playerSprite) {
-      this.playerSprite.setPosition(isoX(s.playerX, s.playerY), isoY(s.playerX, s.playerY));
-      this.playerSprite.setDepth(depthOf(s.playerX, s.playerY));
-      const bob = s.isMoving ? Math.sin(this.sceneClockMs / 90) * 2.5 : 0;
-      this.playerSprite.setY(s.playerY + bob);
+      const step = walkingStep(this.sceneClockMs, s.isMoving);
+      const isGoingAway = s.isMoving && this.movement().y < 0;
+      const picture = isGoingAway ? avatarBack(this, this.avatar, { step, size: 1 }) : avatarPicture(this, this.avatar, { step });
+      this.playerSprite.setTexture(picture).setPosition(feet.x, feet.y).setDepth(depthInRoom(s.playerX, s.playerY) + 0.1);
     }
-    this.s1Glow.setPosition(s.playerX, s.playerY);
+    this.stageLayer.sort('depth');
 
     // Update items visibility & pulse
     const pulse = 1 + Math.sin(this.sceneClockMs / 220) * 0.08;
@@ -921,24 +894,18 @@ export class HostelScene extends MissionScene {
       }
     }
 
-    // Glow follows player (iso)
-    if (this.s1Glow) {
-      this.s1Glow.setPosition(
-        isoX(s.playerX, s.playerY),
-        isoY(s.playerX, s.playerY),
-      );
-    }
+    this.s1Glow.setPosition(feet.x, feet.y);
 
     // Update plug indicator
     const plugLabel = this.s1PlugContainer.list[3] as Phaser.GameObjects.Text;
     if (s.plugReady) {
-      this.s1PlugRing.setFillStyle(0x10b981, 0.34).setStrokeStyle(4, 0x34d399, 1);
+      this.s1PlugRing.setFillStyle(0x10b981, 0.34).setStrokeStyle(4, 0x7aeacd, 1);
       this.s1PlugContainer.setScale(1 + Math.sin(this.sceneClockMs / 170) * 0.1);
-      plugLabel.setText('PLUG IN NOW!').setColor('#34d399');
+      plugLabel.setText('PLUG IN NOW!').setColor('#7aeacd');
     } else {
-      this.s1PlugRing.setFillStyle(0x334155, 0.2).setStrokeStyle(2, 0x64748b, 0.7);
+      this.s1PlugRing.setFillStyle(0x1d4a53, 0.2).setStrokeStyle(2, 0x6f9499, 0.7);
       this.s1PlugContainer.setScale(1);
-      plugLabel.setText('PLUG (NEED 3)').setColor('#94a3b8');
+      plugLabel.setText('PLUG (NEED 3)').setColor('#a9c8c6');
     }
 
     // Highlight if player is currently standing on a creaky tile
@@ -962,31 +929,30 @@ export class HostelScene extends MissionScene {
   private buildStage2(): void {
     // 1. TOP CORRIDOR RADAR PANEL (Visual footsteps indicator for muted players!)
     const radarBg = this.add
-      .rectangle(CANVAS_WIDTH / 2, 136, 880, 108, 0x111827, 1)
-      .setStrokeStyle(3, 0x334155);
+      .rectangle(CANVAS_WIDTH / 2, 136, 880, 108, 0x12333a, 1)
+      .setStrokeStyle(3, 0x1d4a53);
     this.stageLayer.add(radarBg);
 
     const corridorLabel = this.add.text(56, 90, 'HOSTEL CORRIDOR RADAR (VISUAL FOOTSTEPS)', {
-      fontFamily: 'system-ui, sans-serif',
+      fontFamily: FONTS.body,
       fontSize: '12px',
       fontStyle: 'bold',
-      color: '#94a3b8',
+      color: '#a9c8c6',
     });
     this.stageLayer.add(corridorLabel);
 
     // Corridor track line
     const track = this.add
-      .rectangle(390, 140, 620, 32, 0x1e293b, 1)
-      .setStrokeStyle(2, 0x475569);
+      .rectangle(390, 140, 620, 32, 0x12333a, 1)
+      .setStrokeStyle(2, 0x2c6470);
     const doorMarker = this.add
       .rectangle(684, 140, 44, 42, 0x7c2d12, 1)
-      .setStrokeStyle(2, 0xfbbf24);
+      .setStrokeStyle(2, 0xffcb40);
     const doorMarkerTxt = this.add
       .text(684, 140, 'YOUR\nDOOR', {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '10px',
-        fontStyle: 'bold',
-        color: '#fef3c7',
+        fontFamily: FONTS.body,
+        fontSize: '12px',
+        color: '#fff5dc',
         align: 'center',
       })
       .setOrigin(0.5);
@@ -997,10 +963,9 @@ export class HostelScene extends MissionScene {
     for (let i = 0; i < 6; i++) {
       const stepTxt = this.add
         .text(130 + i * 94, 140, 'STEP', {
-          fontFamily: 'monospace',
-          fontSize: '11px',
-          fontStyle: 'bold',
-          color: '#64748b',
+          fontFamily: FONTS.body,
+          fontSize: '12px',
+            color: '#6f9499',
         })
         .setOrigin(0.5);
       this.s2StepIcons.push(stepTxt);
@@ -1010,12 +975,11 @@ export class HostelScene extends MissionScene {
     // Moving Warden silhouette on corridor radar
     this.s2WardenIcon = this.add.container(110, 140);
     const wCone = this.add.triangle(32, 0, 0, 0, 46, -14, 46, 14, 0xfde047, 0.35);
-    const wBody = this.add.circle(0, 0, 14, 0xef4444, 1).setStrokeStyle(2, 0xfef2f2);
+    const wBody = this.add.circle(0, 0, 14, 0xef4444, 1).setStrokeStyle(2, 0xfff5dc);
     const wTxt = this.add
       .text(0, 0, 'W', {
-        fontFamily: 'system-ui, sans-serif',
+        fontFamily: FONTS.body,
         fontSize: '13px',
-        fontStyle: 'bold',
         color: '#ffffff',
       })
       .setOrigin(0.5);
@@ -1023,7 +987,7 @@ export class HostelScene extends MissionScene {
     this.stageLayer.add(this.s2WardenIcon);
 
     // Proximity meter bar under corridor
-    this.add.rectangle(390, 174, 620, 10, 0x0f172a, 1).setStrokeStyle(1, 0x334155);
+    this.add.rectangle(390, 174, 620, 10, 0x0b1f24, 1).setStrokeStyle(1, 0x1d4a53);
     this.s2ProximityFill = this.add
       .rectangle(80, 174, 20, 8, 0x10b981, 1)
       .setOrigin(0, 0.5);
@@ -1032,12 +996,11 @@ export class HostelScene extends MissionScene {
     // Right status sign (shape + text + color)
     this.s2PatrolBadgeBg = this.add
       .rectangle(812, 138, 176, 72, 0x064e3b, 1)
-      .setStrokeStyle(3, 0x34d399);
+      .setStrokeStyle(3, 0x7aeacd);
     this.s2PatrolBadgeText = this.add
       .text(812, 138, '[OK] SAFE\nHOLD TO BOIL', {
-        fontFamily: 'system-ui, sans-serif',
+        fontFamily: FONTS.body,
         fontSize: '15px',
-        fontStyle: 'bold',
         color: '#d1fae5',
         align: 'center',
       })
@@ -1045,57 +1008,40 @@ export class HostelScene extends MissionScene {
     this.stageLayer.add([this.s2PatrolBadgeBg, this.s2PatrolBadgeText]);
 
     // 2. CENTER DESK & KETTLE SCENE (isometric diorama)
-    const deskBg = this.add
-      .rectangle(CANVAS_WIDTH / 2, 330, 880, 230, 0x162033, 1)
-      .setStrokeStyle(2, 0x334155);
-    this.stageLayer.add(deskBg);
+    this.stageLayer.add(this.paintCorner(216, 446));
+    this.stageLayer.add(this.paintDesk(290, 375, 300, 130, 40));
 
-    // Iso desk box (extruded)
-    const deskFaces = isoBoxFaces(300, 250, 360, 130, 40);
-    const deskGfx = this.add.graphics();
-    deskGfx.fillStyle(shadeColor(0x3b2618, 0.62), 1);
-    deskGfx.fillPoints(deskFaces.left, true);
-    deskGfx.fillStyle(shadeColor(0x3b2618, 0.8), 1);
-    deskGfx.fillPoints(deskFaces.right, true);
-    deskGfx.fillStyle(shadeColor(0x78350f, 1.15), 1);
-    deskGfx.fillPoints(deskFaces.top, true);
-    deskGfx.lineStyle(2, 0x0f172a, 0.9);
-    deskGfx.strokePoints(deskFaces.top, true);
-    this.stageLayer.add(deskGfx);
-
-    // Student sprite peeking toward door (on the floor, left of desk)
-    this.playerSprite = this.add.sprite(205, 380, 'hostel-player').setScale(2.1);
+    // The player listens at the left of the desk
+    this.playerSprite = this.add.sprite(205, 402, avatarPicture(this, this.avatar, { size: 2 })).setOrigin(AVATAR_ORIGIN.x, AVATAR_ORIGIN.y);
     const playerLbl = this.add
-      .text(205, 424, 'YOU (LISTENING)', {
-        fontFamily: 'system-ui, sans-serif',
+      .text(205, 424, 'YOU, LISTENING', {
+        fontFamily: FONTS.body,
         fontSize: '12px',
-        fontStyle: 'bold',
-        color: '#cbd5e1',
+        color: '#fff5dc',
       })
       .setOrigin(0.5);
     this.stageLayer.add([this.playerSprite, playerLbl]);
     this.setPlayer(this.playerSprite);
 
     // Maggi + Water props beside kettle (on desk top)
-    const maggiProp = this.add.image(360, 296, 'hostel-maggi').setScale(1.35);
-    const waterProp = this.add.image(600, 292, 'hostel-water').setScale(1.35);
+    const maggiProp = this.add.image(392, 320, 'hostel-maggi').setScale(1.35);
+    const waterProp = this.add.image(566, 318, 'hostel-water').setScale(1.35);
     this.stageLayer.add([maggiProp, waterProp]);
 
     // Kettle centerpiece (on desk top)
-    this.s2KettleGroup = this.add.container(480, 262);
+    this.s2KettleGroup = this.add.container(480, 290);
     this.s2CoilGlow = this.add.circle(0, 34, 46, 0xf97316, 0.08);
-    const kettleBase = this.add.rectangle(0, 42, 118, 18, 0x1e293b, 1).setStrokeStyle(2, 0x475569);
+    const kettleBase = this.add.rectangle(0, 42, 118, 18, 0x12333a, 1).setStrokeStyle(2, 0x2c6470);
     const kettleImg = this.add.image(0, -2, 'hostel-kettle').setScale(2.6);
     this.s2KettleGroup.add([this.s2CoilGlow, kettleBase, kettleImg]);
     this.stageLayer.add(this.s2KettleGroup);
 
     // Whistle alert text
     this.s2WhistleText = this.add
-      .text(480, 240, '!! WHISTLE ALERT — RELEASE NOW !!', {
-        fontFamily: 'system-ui, sans-serif',
+      .text(480, 246, '!! WHISTLE ALERT — RELEASE NOW !!', {
+        fontFamily: FONTS.body,
         fontSize: '18px',
-        fontStyle: 'bold',
-        color: '#fef2f2',
+        color: '#fff5dc',
         backgroundColor: '#b91c1c',
         padding: { x: 12, y: 6 },
       })
@@ -1106,31 +1052,29 @@ export class HostelScene extends MissionScene {
     // Boil Progress Bar (right side of desk panel)
     const boilTitle = this.add
       .text(775, 250, 'BOIL PROGRESS', {
-        fontFamily: 'system-ui, sans-serif',
+        fontFamily: FONTS.body,
         fontSize: '13px',
-        fontStyle: 'bold',
-        color: '#fbbf24',
+        color: '#ffcb40',
       })
       .setOrigin(0.5);
     const boilBg = this.add
-      .rectangle(775, 294, 210, 34, 0x0f172a, 1)
-      .setStrokeStyle(3, 0x475569);
+      .rectangle(775, 294, 210, 34, 0x0b1f24, 1)
+      .setStrokeStyle(3, 0x2c6470);
     this.s2BoilFill = this.add
       .rectangle(672, 294, 0, 28, 0xf59e0b, 1)
       .setOrigin(0, 0.5);
     this.s2BoilText = this.add
       .text(775, 294, '0%', {
-        fontFamily: 'monospace',
+        fontFamily: FONTS.body,
         fontSize: '18px',
-        fontStyle: 'bold',
         color: '#ffffff',
       })
       .setOrigin(0.5);
     const boilNote = this.add
       .text(775, 336, 'Reach 100% before\ntime runs out!', {
-        fontFamily: 'system-ui, sans-serif',
+        fontFamily: FONTS.body,
         fontSize: '12px',
-        color: '#94a3b8',
+        color: '#a9c8c6',
         align: 'center',
       })
       .setOrigin(0.5);
@@ -1139,25 +1083,18 @@ export class HostelScene extends MissionScene {
     // 3. HUGE BOTTOM HOLD BUTTON (>= 64px tall for touch & mouse!)
     this.s2ActionBtnBg = this.add
       .rectangle(CANVAS_WIDTH / 2, 488, 420, 64, 0xd97706, 1)
-      .setStrokeStyle(3, 0xfef3c7)
+      .setStrokeStyle(3, 0xfff5dc)
       .setInteractive({ useHandCursor: true });
     this.s2ActionBtnText = this.add
       .text(CANVAS_WIDTH / 2, 488, 'HOLD [SPACE] OR HOLD HERE TO BOIL', {
-        fontFamily: 'system-ui, sans-serif',
+        fontFamily: FONTS.body,
         fontSize: '18px',
-        fontStyle: 'bold',
         color: '#ffffff',
       })
       .setOrigin(0.5);
 
-    this.s2ActionBtnBg.on('pointerdown', () => {
-      this.pointerHoldingAction = true;
-    });
-    this.s2ActionBtnBg.on('pointerup', () => {
-      this.pointerHoldingAction = false;
-    });
-    this.s2ActionBtnBg.on('pointerout', () => {
-      this.pointerHoldingAction = false;
+    this.s2ActionBtnBg.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      this.holdingPointer = pointer.id;
     });
 
     this.stageLayer.add([this.s2ActionBtnBg, this.s2ActionBtnText]);
@@ -1175,30 +1112,30 @@ export class HostelScene extends MissionScene {
     const activeStepIdx = Math.floor((this.sceneClockMs / 240) % this.s2StepIcons.length);
     this.s2StepIcons.forEach((step, idx) => {
       if (s.wardenPatrolPhase === 'near') {
-        step.setColor(idx >= 3 ? '#f87171' : '#64748b');
+        step.setColor(idx >= 3 ? '#ff957a' : '#6f9499');
         step.setText(idx === activeStepIdx ? 'THUMP!' : 'STEP');
       } else if (s.wardenPatrolPhase === 'approaching') {
-        step.setColor(idx === activeStepIdx ? '#fbbf24' : '#475569');
+        step.setColor(idx === activeStepIdx ? '#ffcb40' : '#2c6470');
         step.setText(idx === activeStepIdx ? 'STEP!' : 'step');
       } else {
-        step.setColor('#334155');
+        step.setColor('#1d4a53');
         step.setText('·');
       }
     });
 
     // Corridor status badge (shape + text + color)
     if (s.wardenPatrolPhase === 'near') {
-      this.s2PatrolBadgeBg.setFillStyle(0x7f1d1d, 1).setStrokeStyle(3, 0xf87171);
+      this.s2PatrolBadgeBg.setFillStyle(0x7f1d1d, 1).setStrokeStyle(3, 0xff957a);
       this.s2PatrolBadgeText.setText('[STOP] AT DOOR!\nRELEASE NOW!').setColor('#fee2e2');
       this.s2ProximityFill.setFillStyle(0xef4444, 1);
       this.sfx.playFootstep(this.sceneClockMs, true);
     } else if (s.wardenPatrolPhase === 'approaching') {
-      this.s2PatrolBadgeBg.setFillStyle(0x78350f, 1).setStrokeStyle(3, 0xfbbf24);
-      this.s2PatrolBadgeText.setText('[!] FOOTSTEPS\nGET READY...').setColor('#fef3c7');
+      this.s2PatrolBadgeBg.setFillStyle(0x78350f, 1).setStrokeStyle(3, 0xffcb40);
+      this.s2PatrolBadgeText.setText('[!] FOOTSTEPS\nGET READY...').setColor('#fff5dc');
       this.s2ProximityFill.setFillStyle(0xf59e0b, 1);
       this.sfx.playFootstep(this.sceneClockMs, false);
     } else {
-      this.s2PatrolBadgeBg.setFillStyle(0x064e3b, 1).setStrokeStyle(3, 0x34d399);
+      this.s2PatrolBadgeBg.setFillStyle(0x064e3b, 1).setStrokeStyle(3, 0x7aeacd);
       this.s2PatrolBadgeText.setText('[OK] FAR AWAY\nSAFE TO BOIL').setColor('#d1fae5');
       this.s2ProximityFill.setFillStyle(0x10b981, 1);
     }
@@ -1214,7 +1151,7 @@ export class HostelScene extends MissionScene {
       const shake = s.wardenPatrolPhase === 'near' ? 6 : 2;
       this.s2KettleGroup.setPosition(
         480 + Math.sin(this.sceneClockMs / 25) * shake,
-        262 + Math.cos(this.sceneClockMs / 30) * (shake * 0.5),
+        290 + Math.cos(this.sceneClockMs / 30) * (shake * 0.5),
       );
       this.s2CoilGlow.setFillStyle(0xf97316, 0.45);
       this.s2ActionBtnBg.setFillStyle(0xea580c, 1);
@@ -1224,12 +1161,12 @@ export class HostelScene extends MissionScene {
       if (this.s2SteamTimer >= 0.16) {
         this.s2SteamTimer = 0;
         const puff = this.add
-          .circle(480 + Phaser.Math.Between(-24, 24), 204, Phaser.Math.Between(6, 12), 0xf8fafc, 0.55)
+          .circle(480 + Phaser.Math.Between(-24, 24), 238, Phaser.Math.Between(6, 12), 0xfff5dc, 0.55)
           .setDepth(400);
         this.fxLayer.add(puff);
         this.tweens.add({
           targets: puff,
-          y: 150,
+          y: 186,
           alpha: 0,
           scale: 1.9,
           duration: 600,
@@ -1237,7 +1174,7 @@ export class HostelScene extends MissionScene {
         });
       }
     } else {
-      this.s2KettleGroup.setPosition(480, 262);
+      this.s2KettleGroup.setPosition(480, 290);
       this.s2CoilGlow.setFillStyle(0xf97316, 0.06);
       this.s2ActionBtnBg.setFillStyle(0xb45309, 1);
       this.s2ActionBtnText.setText('HOLD [SPACE] OR HOLD HERE TO BOIL');
@@ -1251,23 +1188,18 @@ export class HostelScene extends MissionScene {
   }
 
   private buildStage3(): void {
-    // Backdrop room frame
-    const bg = this.add
-      .rectangle(CANVAS_WIDTH / 2, 268, 896, 360, 0x111827, 1)
-      .setStrokeStyle(2, 0x334155);
-    this.stageLayer.add(bg);
+    this.stageLayer.add(this.paintCorner(84, 446));
 
     // 1. TOP-CENTER HOSTEL DOOR & WARDEN WARNING PANEL
     this.s3DoorPanel = this.add
       .rectangle(CANVAS_WIDTH / 2, 134, 152, 86, 0x451a03, 1)
       .setStrokeStyle(3, 0x92400e);
-    const doorKnob = this.add.circle(CANVAS_WIDTH / 2 + 52, 136, 5, 0xfbbf24);
+    const doorKnob = this.add.circle(CANVAS_WIDTH / 2 + 52, 136, 5, 0xffcb40);
     const doorLbl = this.add
       .text(CANVAS_WIDTH / 2, 108, 'HOSTEL DOOR', {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '11px',
-        fontStyle: 'bold',
-        color: '#fde68a',
+        fontFamily: FONTS.body,
+        fontSize: '12px',
+        color: '#ffe08a',
       })
       .setOrigin(0.5);
 
@@ -1278,19 +1210,18 @@ export class HostelScene extends MissionScene {
 
     this.s3DoorStatusBg = this.add
       .rectangle(CANVAS_WIDTH / 2, 142, 260, 40, 0x064e3b, 0.95)
-      .setStrokeStyle(2, 0x34d399);
+      .setStrokeStyle(2, 0x7aeacd);
     this.s3DoorStatusText = this.add
       .text(CANVAS_WIDTH / 2, 138, '[OK] DOOR CLOSED', {
-        fontFamily: 'system-ui, sans-serif',
+        fontFamily: FONTS.body,
         fontSize: '14px',
-        fontStyle: 'bold',
         color: '#d1fae5',
       })
       .setOrigin(0.5);
 
-    const doorBarBg = this.add.rectangle(CANVAS_WIDTH / 2, 156, 236, 6, 0x0f172a, 1);
+    const doorBarBg = this.add.rectangle(CANVAS_WIDTH / 2, 156, 236, 6, 0x0b1f24, 1);
     this.s3DoorCountdownFill = this.add
-      .rectangle(CANVAS_WIDTH / 2 - 118, 156, 0, 6, 0xfbbf24, 1)
+      .rectangle(CANVAS_WIDTH / 2 - 118, 156, 0, 6, 0xffcb40, 1)
       .setOrigin(0, 0.5);
 
     this.stageLayer.add([
@@ -1305,49 +1236,37 @@ export class HostelScene extends MissionScene {
     ]);
 
     // 2. CENTER STUDENT + MAGGI BOWL / HIDDEN KETTLE (isometric desk)
-    const deskFaces3 = isoBoxFaces(360, 268, 240, 110, 36);
-    const deskGfx3 = this.add.graphics();
-    deskGfx3.fillStyle(shadeColor(0x3b2618, 0.62), 1);
-    deskGfx3.fillPoints(deskFaces3.left, true);
-    deskGfx3.fillStyle(shadeColor(0x3b2618, 0.8), 1);
-    deskGfx3.fillPoints(deskFaces3.right, true);
-    deskGfx3.fillStyle(shadeColor(0x78350f, 1.15), 1);
-    deskGfx3.fillPoints(deskFaces3.top, true);
-    deskGfx3.lineStyle(2, 0x0f172a, 0.9);
-    deskGfx3.strokePoints(deskFaces3.top, true);
-    this.stageLayer.add(deskGfx3);
+    this.stageLayer.add(this.paintDesk(320, 365, 220, 130, 36));
 
-    this.playerSprite = this.add.sprite(CANVAS_WIDTH / 2 - 150, 330, 'hostel-player').setScale(1.8);
+    this.playerSprite = this.add.sprite(336, 392, avatarPicture(this, this.avatar, { size: 2 })).setOrigin(AVATAR_ORIGIN.x, AVATAR_ORIGIN.y);
     this.stageLayer.add(this.playerSprite);
     this.setPlayer(this.playerSprite);
 
     // Visible Kettle + Steaming Maggi bowl
-    this.s3KettleNormal = this.add.container(CANVAS_WIDTH / 2 + 26, 316);
+    this.s3KettleNormal = this.add.container(CANVAS_WIDTH / 2 - 14, 304);
     const kImg = this.add.image(-16, -6, 'hostel-kettle').setScale(1.7);
     const bowl = this.add
-      .arc(46, 8, 22, 0, 180, false, 0xfacc15, 1)
+      .arc(46, 8, 22, 0, 180, false, 0xffcb40, 1)
       .setStrokeStyle(3, 0x92400e);
     const bowlLbl = this.add
       .text(14, 34, 'HOT MAGGI + KETTLE', {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '11px',
-        fontStyle: 'bold',
-        color: '#fef08a',
+        fontFamily: FONTS.body,
+        fontSize: '12px',
+        color: '#ffe08a',
       })
       .setOrigin(0.5);
     this.s3KettleNormal.add([kImg, bowl, bowlLbl]);
     this.stageLayer.add(this.s3KettleNormal);
 
     // Hidden under hostel blanket
-    this.s3KettleBlanket = this.add.container(CANVAS_WIDTH / 2 + 26, 316).setVisible(false);
+    this.s3KettleBlanket = this.add.container(CANVAS_WIDTH / 2 - 14, 304).setVisible(false);
     const blanket = this.add
-      .rectangle(14, 2, 148, 62, 0x1d4ed8, 1)
+      .rectangle(14, 2, 184, 62, 0x1d4ed8, 1)
       .setStrokeStyle(3, 0x93c5fd);
     const blanketTxt = this.add
       .text(14, 2, 'HIDDEN UNDER BLANKET\n"Just sleeping sir! Zzz"', {
-        fontFamily: 'system-ui, sans-serif',
+        fontFamily: FONTS.body,
         fontSize: '12px',
-        fontStyle: 'bold',
         color: '#eff6ff',
         align: 'center',
       })
@@ -1356,59 +1275,55 @@ export class HostelScene extends MissionScene {
     this.stageLayer.add(this.s3KettleBlanket);
 
     this.s3MatesFedText = this.add
-      .text(CANVAS_WIDTH / 2, 410, 'Mates Fed: 0  ·  Tap mates (or keys 1-4) to share a bite', {
-        fontFamily: 'system-ui, sans-serif',
+      .text(CANVAS_WIDTH / 2, 430, 'Mates Fed: 0  ·  Tap mates (or keys 1-4) to share a bite', {
+        fontFamily: FONTS.body,
         fontSize: '13px',
-        fontStyle: 'bold',
-        color: '#cbd5e1',
+        color: '#fff5dc',
       })
       .setOrigin(0.5);
     this.stageLayer.add(this.s3MatesFedText);
 
     // 3. FOUR HOSTEL MATE SLOTS (Large touch targets >= 100px tall!)
     const slotCoords: Array<{ slotIndex: 0 | 1 | 2 | 3; x: number; y: number; title: string }> = [
-      { slotIndex: 0, x: 162, y: 186, title: '[1] LEFT WINDOW' },
-      { slotIndex: 1, x: 162, y: 332, title: '[2] TOP BUNK' },
-      { slotIndex: 2, x: 798, y: 186, title: '[3] RIGHT WINDOW' },
-      { slotIndex: 3, x: 798, y: 332, title: '[4] BALCONY' },
+      { slotIndex: 0, x: 162, y: 156, title: '[1] LEFT WINDOW' },
+      { slotIndex: 1, x: 162, y: 290, title: '[2] TOP BUNK' },
+      { slotIndex: 2, x: 798, y: 156, title: '[3] RIGHT WINDOW' },
+      { slotIndex: 3, x: 798, y: 290, title: '[4] BALCONY' },
     ];
 
     this.s3MateSlots = slotCoords.map((cfg) => {
       const container = this.add.container(cfg.x, cfg.y).setVisible(false);
       const bgCard = this.add
-        .rectangle(0, 0, 212, 114, 0x1e293b, 1)
+        .rectangle(0, 0, 212, 114, 0x12333a, 1)
         .setStrokeStyle(3, 0xf59e0b);
       const nameText = this.add
         .text(-94, -44, cfg.title, {
-          fontFamily: 'system-ui, sans-serif',
+          fontFamily: FONTS.body,
           fontSize: '12px',
-          fontStyle: 'bold',
-          color: '#fbbf24',
+            color: '#ffcb40',
         })
         .setOrigin(0, 0.5);
       const urgentBadge = this.add
         .text(94, -44, 'TAP!', {
-          fontFamily: 'system-ui, sans-serif',
+          fontFamily: FONTS.body,
           fontSize: '12px',
-          fontStyle: 'bold',
-          color: '#ffffff',
+            color: '#ffffff',
           backgroundColor: '#10b981',
           padding: { x: 6, y: 2 },
         })
         .setOrigin(1, 0.5);
       const lineText = this.add
         .text(0, -4, '"Bro is that Maggi??"', {
-          fontFamily: 'system-ui, sans-serif',
+          fontFamily: FONTS.body,
           fontSize: '15px',
-          fontStyle: 'bold',
-          color: '#f8fafc',
+            color: '#fff5dc',
           align: 'center',
           wordWrap: { width: 192 },
         })
         .setOrigin(0.5);
       const barBg = this.add
-        .rectangle(0, 36, 184, 14, 0x0f172a, 1)
-        .setStrokeStyle(1, 0x475569);
+        .rectangle(0, 36, 184, 14, 0x0b1f24, 1)
+        .setStrokeStyle(1, 0x2c6470);
       const barFill = this.add
         .rectangle(-91, 36, 182, 10, 0x22c55e, 1)
         .setOrigin(0, 0.5);
@@ -1448,21 +1363,14 @@ export class HostelScene extends MissionScene {
       .setInteractive({ useHandCursor: true });
     this.s3ActionBtnText = this.add
       .text(CANVAS_WIDTH / 2, 488, 'HOLD [SPACE] OR HOLD HERE TO HIDE KETTLE', {
-        fontFamily: 'system-ui, sans-serif',
+        fontFamily: FONTS.body,
         fontSize: '17px',
-        fontStyle: 'bold',
         color: '#ffffff',
       })
       .setOrigin(0.5);
 
-    this.s3ActionBtnBg.on('pointerdown', () => {
-      this.pointerHoldingAction = true;
-    });
-    this.s3ActionBtnBg.on('pointerup', () => {
-      this.pointerHoldingAction = false;
-    });
-    this.s3ActionBtnBg.on('pointerout', () => {
-      this.pointerHoldingAction = false;
+    this.s3ActionBtnBg.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      this.holdingPointer = pointer.id;
     });
 
     this.stageLayer.add([this.s3ActionBtnBg, this.s3ActionBtnText]);
@@ -1474,19 +1382,19 @@ export class HostelScene extends MissionScene {
     // Update Door & Warden visuals
     if (s.wardenDoorPhase === 'warning') {
       const flash = Math.floor(this.sceneClockMs / 150) % 2 === 0;
-      this.s3DoorPanel.setFillStyle(flash ? 0x92400e : 0x451a03, 1).setStrokeStyle(4, 0xfbbf24);
+      this.s3DoorPanel.setFillStyle(flash ? 0x92400e : 0x451a03, 1).setStrokeStyle(4, 0xffcb40);
       this.s3DoorCone.setVisible(false);
-      this.s3DoorStatusBg.setFillStyle(0x78350f, 1).setStrokeStyle(3, 0xfbbf24);
+      this.s3DoorStatusBg.setFillStyle(0x78350f, 1).setStrokeStyle(3, 0xffcb40);
       this.s3DoorStatusText
         .setText(`[!] KNOCK! OPENING IN ${s.wardenDoorPhaseRemaining.toFixed(1)}s`)
-        .setColor('#fef3c7');
+        .setColor('#fff5dc');
       const frac = Math.min(1, s.wardenDoorPhaseRemaining / 1.8);
-      this.s3DoorCountdownFill.setSize(frac * 236, 6).setFillStyle(0xfbbf24, 1);
+      this.s3DoorCountdownFill.setSize(frac * 236, 6).setFillStyle(0xffcb40, 1);
     } else if (s.wardenDoorPhase === 'open') {
-      this.s3DoorPanel.setFillStyle(0xfef08a, 1).setStrokeStyle(4, 0xef4444);
+      this.s3DoorPanel.setFillStyle(0xffe08a, 1).setStrokeStyle(4, 0xef4444);
       this.s3DoorCone.setVisible(true);
       this.s3DoorCone.setAngle(Math.sin(this.sceneClockMs / 180) * 14);
-      this.s3DoorStatusBg.setFillStyle(0x7f1d1d, 1).setStrokeStyle(3, 0xf87171);
+      this.s3DoorStatusBg.setFillStyle(0x7f1d1d, 1).setStrokeStyle(3, 0xff957a);
       this.s3DoorStatusText
         .setText(s.isHiding ? '[OK] HIDDEN — HOLD STILL!' : '[X] DOOR OPEN — HIDE NOW!')
         .setColor('#fee2e2');
@@ -1495,7 +1403,7 @@ export class HostelScene extends MissionScene {
     } else {
       this.s3DoorPanel.setFillStyle(0x451a03, 1).setStrokeStyle(3, 0x92400e);
       this.s3DoorCone.setVisible(false);
-      this.s3DoorStatusBg.setFillStyle(0x064e3b, 1).setStrokeStyle(2, 0x34d399);
+      this.s3DoorStatusBg.setFillStyle(0x064e3b, 1).setStrokeStyle(2, 0x7aeacd);
       this.s3DoorStatusText.setText('[OK] DOOR CLOSED — SHARE MAGGI').setColor('#d1fae5');
       this.s3DoorCountdownFill.setSize(0, 6);
     }
@@ -1531,9 +1439,9 @@ export class HostelScene extends MissionScene {
       ui.barFill.setSize(ratio * 182, 10);
 
       if (s.wardenDoorPhase === 'open') {
-        ui.bg.setStrokeStyle(3, 0x64748b);
-        ui.barFill.setFillStyle(0x64748b, 1);
-        ui.urgentBadge.setText('DUCKING').setBackgroundColor('#475569');
+        ui.bg.setStrokeStyle(3, 0x6f9499);
+        ui.barFill.setFillStyle(0x6f9499, 1);
+        ui.urgentBadge.setText('DUCKING').setBackgroundColor('#2c6470');
       } else if (ratio < 0.35) {
         ui.bg.setStrokeStyle(4, 0xef4444);
         ui.barFill.setFillStyle(0xef4444, 1);
@@ -1543,7 +1451,7 @@ export class HostelScene extends MissionScene {
         ui.barFill.setFillStyle(0xf59e0b, 1);
         ui.urgentBadge.setText('TAP!').setBackgroundColor('#d97706');
       } else {
-        ui.bg.setStrokeStyle(3, 0x34d399);
+        ui.bg.setStrokeStyle(3, 0x7aeacd);
         ui.barFill.setFillStyle(0x22c55e, 1);
         ui.urgentBadge.setText('TAP!').setBackgroundColor('#059669');
       }
@@ -1554,7 +1462,7 @@ export class HostelScene extends MissionScene {
     const s = this.gameState;
 
     const stageLabel = this.isDemo
-      ? 'DEMO · STAGE 2 / 3'
+      ? `DEMO · STAGE ${s.stage} / 3`
       : `STAGE ${s.stage} / 3`;
     this.hudStageText.setText(stageLabel);
 
@@ -1576,7 +1484,7 @@ export class HostelScene extends MissionScene {
 
     // Timer
     this.hudTimerText.setText(`${s.stageTimeRemaining.toFixed(1)}s`);
-    this.hudTimerText.setColor(s.stageTimeRemaining <= 8 ? '#f87171' : '#f8fafc');
+    this.hudTimerText.setColor(s.stageTimeRemaining <= 8 ? '#ff957a' : '#fff5dc');
 
     // Noise meter
     const noiseInt = Math.round(s.noise);
@@ -1588,15 +1496,15 @@ export class HostelScene extends MissionScene {
 
     let levelLabel = 'QUIET';
     let colorHex = 0x10b981;
-    let textColor = '#34d399';
+    let textColor = '#7aeacd';
     if (s.noise >= 75) {
       levelLabel = 'DANGER!';
       colorHex = 0xef4444;
-      textColor = '#f87171';
+      textColor = '#ff957a';
     } else if (s.noise >= 45) {
       levelLabel = 'LOUD';
       colorHex = 0xf59e0b;
-      textColor = '#fbbf24';
+      textColor = '#ffcb40';
     } else if (s.noise >= 20) {
       levelLabel = 'CAREFUL';
       colorHex = 0x38bdf8;
@@ -1615,13 +1523,15 @@ export class HostelScene extends MissionScene {
         case 'creak':
           this.sfx.playCreak(this.sceneClockMs);
           if (ev.x !== undefined && ev.y !== undefined && this.sceneClockMs % 280 < 40) {
-            this.spawnFloatingText(ev.x, ev.y - 22, 'CREAK! +NOISE', '#f87171');
+            const spot = isoPoint(ev.x, ev.y, 70);
+            this.spawnFloatingText(spot.x, spot.y, 'CREAK! +NOISE', '#ff957a');
           }
           break;
         case 'item_collected':
           this.sfx.playPickup();
           if (ev.x !== undefined && ev.y !== undefined) {
-            this.spawnFloatingText(ev.x, ev.y - 24, `GOT ${(ev.label ?? '').toUpperCase()}!`, '#34d399');
+            const spot = isoPoint(ev.x, ev.y, 50);
+            this.spawnFloatingText(spot.x, spot.y, `GOT ${(ev.label ?? '').toUpperCase()}!`, '#7aeacd');
           }
           break;
         case 'stage_cleared':
@@ -1629,7 +1539,7 @@ export class HostelScene extends MissionScene {
           break;
         case 'warden_warning':
           this.sfx.playDoorKnock();
-          this.spawnFloatingText(CANVAS_WIDTH / 2, 182, 'KNOCK KNOCK! HOLD HIDE!', '#fbbf24');
+          this.spawnFloatingText(CANVAS_WIDTH / 2, 182, 'KNOCK KNOCK! HOLD HIDE!', '#ffcb40');
           break;
         case 'warden_door_open':
           this.sfx.playDoorOpen();
@@ -1638,15 +1548,21 @@ export class HostelScene extends MissionScene {
           this.sfx.playMateFed();
           const slot = this.s3MateSlots.find((m) => m.slotIndex === ev.slotIndex);
           if (slot) {
-            this.spawnFloatingText(slot.x, slot.y - 20, ev.label ?? 'W bro!', '#34d399');
+            this.spawnFloatingText(slot.x, slot.y - 20, ev.label ?? 'W bro!', '#7aeacd');
           }
+          break;
+        }
+        case 'clatter': {
+          this.sfx.playCreak(this.sceneClockMs);
+          const slot = this.s3MateSlots.find((m) => m.slotIndex === ev.slotIndex);
+          if (slot) this.spawnFloatingText(slot.x, slot.y, 'NOBODY HERE! +NOISE', '#ff957a');
           break;
         }
         case 'mate_shouted': {
           this.sfx.playMateShout();
           const slot = this.s3MateSlots.find((m) => m.slotIndex === ev.slotIndex);
           if (slot) {
-            this.spawnFloatingText(slot.x, slot.y - 20, 'MAGGI ALERT! +34 NOISE', '#f87171');
+            this.spawnFloatingText(slot.x, slot.y - 20, 'MAGGI ALERT! +34 NOISE', '#ff957a');
           }
           break;
         }

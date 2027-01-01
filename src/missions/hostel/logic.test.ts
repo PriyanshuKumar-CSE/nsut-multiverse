@@ -2,13 +2,20 @@ import { describe, expect, it } from 'vitest';
 import {
   calculateScore,
   createInitialState,
+  ITEM_PICKUP_RADIUS,
+  PLAYER_RADIUS,
+  PLAYER_SPEED,
+  PLAYER_START,
   getStage2PatrolStatus,
   getStage3DoorStatus,
   NOISE_MAX,
   PLUG_POINT,
   STAGE1_CREAKY_TILES,
+  STAGE1_WALK_NOISE_PER_SEC,
   STAGE2_BOIL_RATE_PER_SEC,
   STAGE2_PATROL_WINDOWS,
+  STAGE2_WHISTLE_FAIL_SECONDS,
+  STAGE3_DOOR_EXPOSED_FAIL_SECONDS,
   STAGE3_MIN_WARDEN_WARNING_SECONDS,
   STAGE3_WARDEN_CHECKS,
   STAGE_DURATIONS,
@@ -33,6 +40,35 @@ function moveToward(
   }
   return s;
 }
+
+const TICK = 0.05;
+
+/** Plays Stage 2, and starts to boil again `lateBy` seconds after the warden has gone. */
+function boil(from: HostelGameState, { stopsAt, lateBy }: { stopsAt: 'first footstep' | 'last moment'; lateBy: number }): HostelGameState {
+  let s = from;
+  let quietFor = lateBy;
+  while (s.status === 'playing' && s.stage === 2) {
+    const { phase } = getStage2PatrolStatus(s.stageElapsed + TICK);
+    const isSafe = phase === 'far' || (phase === 'approaching' && stopsAt === 'last moment');
+    quietFor = isSafe ? quietFor + TICK : 0;
+    s = stepGame(s, { holdAction: isSafe && quietFor > lateBy }, TICK);
+  }
+  return s;
+}
+
+/** Plays Stage 3, and feeds each mate `slowBy` seconds after they turn up. */
+function share(from: HostelGameState, slowBy: number): HostelGameState {
+  let s = from;
+  while (s.status === 'playing' && s.stage === 3) {
+    const door = getStage3DoorStatus(s.stageElapsed + TICK);
+    const holdAction = door.phase === 'open' || (door.phase === 'warning' && door.remaining < 0.5);
+    const mate = s.mates.find(({ patience, maxPatience }) => maxPatience - patience >= slowBy);
+    s = stepGame(s, { holdAction, feedSlot: holdAction ? null : (mate?.slotIndex ?? null) }, TICK);
+  }
+  return s;
+}
+
+const atStage = (stage: 2 | 3): HostelGameState => createInitialState({ startStage: stage });
 
 describe('Maggi at 2 AM — pure hostel mission logic', () => {
   it('1. a perfect run across all 3 stages wins with valid score and 100-150s duration', () => {
@@ -70,27 +106,14 @@ describe('Maggi at 2 AM — pure hostel mission logic', () => {
     expect(state.totalElapsed).toBeGreaterThan(15);
     expect(state.totalElapsed).toBeLessThanOrEqual(STAGE_DURATIONS[1]);
 
-    // Stage 2: Boil only when warden is NOT near
-    let safetyCounter = 0;
-    while (state.status === 'playing' && state.stage === 2 && safetyCounter < 2000) {
-      const patrol = getStage2PatrolStatus(state.stageElapsed + dt);
-      const safeToHeat = patrol.phase === 'far';
-      state = stepGame(state, { holdAction: safeToHeat }, dt);
-      safetyCounter++;
-    }
+    // Stage 2: stop at the first footstep, as the screen says
+    state = boil(state, { stopsAt: 'first footstep', lateBy: 0 });
 
     expect(state.status).toBe('playing');
     expect(state.stage).toBe(3);
 
     // Stage 3: Hide whenever warden door is warning/open, feed every mate immediately when closed
-    safetyCounter = 0;
-    while (state.status === 'playing' && state.stage === 3 && safetyCounter < 2000) {
-      const door = getStage3DoorStatus(state.stageElapsed + dt);
-      const shouldHide = door.phase === 'open' || (door.phase === 'warning' && door.remaining < 0.35);
-      const feedSlot = !shouldHide && state.mates.length > 0 ? state.mates[0]!.slotIndex : null;
-      state = stepGame(state, { holdAction: shouldHide, feedSlot }, dt);
-      safetyCounter++;
-    }
+    state = share(state, 0);
 
     expect(state.status).toBe('won');
     expect(state.outcome).toBe('win');
@@ -137,8 +160,98 @@ describe('Maggi at 2 AM — pure hostel mission logic', () => {
     expect(s3.titleId).toBe('confiscated');
   });
 
+  describe('how long it lasts', () => {
+    // Nobody can walk to all three things and the plug faster than this, even over every creaky tile.
+    const FASTEST_STAGE_1 = (() => {
+      const stops = [[142, 438], [818, 446], [828, 144], [PLUG_POINT.x, PLUG_POINT.y]] as const;
+      const orders = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+      const reach = ITEM_PICKUP_RADIUS + PLAYER_RADIUS;
+      const length = (order: number[]) => {
+        let from = PLAYER_START;
+        let far = 0;
+        for (const i of [...order, 3]) {
+          const [x, y] = stops[i]!;
+          far += Math.max(0, Math.hypot(x - from.x, y - from.y) - reach * (i === order[0] ? 1 : 2));
+          from = { x, y };
+        }
+        return far;
+      };
+      return Math.min(...orders.map(length)) / PLAYER_SPEED;
+    })();
+
+    it('never wins in under 100 seconds, even for someone who boils until the last moment', () => {
+      const rushed = boil(atStage(2), { stopsAt: 'last moment', lateBy: 0 });
+      expect(rushed.stage).toBe(3);
+      expect(FASTEST_STAGE_1 + rushed.totalElapsed + STAGE_DURATIONS[3]).toBeGreaterThan(100);
+    });
+
+    it('never wins in over 150 seconds', () => {
+      expect(STAGE_DURATIONS[1] + STAGE_DURATIONS[2] + STAGE_DURATIONS[3]).toBeLessThanOrEqual(150);
+    });
+
+    it('takes about 30 seconds in Demo Mode', () => {
+      for (const stopsAt of ['first footstep', 'last moment'] as const) {
+        const demo = boil(createInitialState({ isDemo: true }), { stopsAt, lateBy: 0.3 });
+        expect(demo.outcome).toBe('win');
+        expect(demo.totalElapsed).toBeGreaterThan(25);
+        expect(demo.totalElapsed).toBeLessThan(36);
+      }
+    });
+  });
+
+  it('obeying the footsteps wins Stage 2, even a second late each time', () => {
+    expect(boil(atStage(2), { stopsAt: 'first footstep', lateBy: 1 }).stage).toBe(3);
+  });
+
+  it('feeding mates promptly wins Stage 3, and ignoring most of them loses', () => {
+    expect(share(atStage(3), 1).outcome).toBe('win');
+    expect(share(atStage(3), 99).titleId).toBe('confiscated');
+  });
+
+  it('pressing every number without looking makes too much noise', () => {
+    let s = atStage(3);
+    for (let i = 0; s.status === 'playing'; i++) {
+      const holdAction = getStage3DoorStatus(s.stageElapsed + TICK).phase !== 'closed';
+      s = stepGame(s, { holdAction, feedSlot: i % 6 ? null : (i / 6) % 4 }, TICK);
+    }
+    expect(s.titleId).toBe('confiscated');
+  });
+
   describe('3. exact pass/fail limits for each stage', () => {
-    it('Stage 1: fails on creaky-tile noise = 100 and on 35s timeout; requires all 3 items before plug clears', () => {
+    it('Stage 1: time runs out at exactly 35 seconds', () => {
+      const early = stepGame(createInitialState(), {}, STAGE_DURATIONS[1] - 0.01);
+      expect(early.status).toBe('playing');
+      expect(stepGame(early, {}, 0.01).titleId).toBe('hungry');
+    });
+
+    it('Stage 1: noise loses at exactly 100', () => {
+      const noisy = { ...createInitialState(), noise: NOISE_MAX - STAGE1_WALK_NOISE_PER_SEC * 0.1 };
+      expect(stepGame(noisy, { moveY: 1 }, 0.1).titleId).toBe('confiscated');
+      expect(stepGame({ ...noisy, noise: noisy.noise - 0.01 }, { moveY: 1 }, 0.1).status).toBe('playing');
+    });
+
+    it('Stage 2: the whistle gives you away at exactly its limit, and time runs out at exactly 45 seconds', () => {
+      const atDoor = stepGame(atStage(2), {}, STAGE2_PATROL_WINDOWS[0]!.nearStart);
+      expect(stepGame(atDoor, { holdAction: true }, STAGE2_WHISTLE_FAIL_SECONDS - 0.01).status).toBe('playing');
+      expect(stepGame(atDoor, { holdAction: true }, STAGE2_WHISTLE_FAIL_SECONDS).titleId).toBe('confiscated');
+      const early = stepGame(atStage(2), {}, STAGE_DURATIONS[2] - 0.01);
+      expect(early.status).toBe('playing');
+      expect(stepGame(early, {}, 0.01).titleId).toBe('hungry');
+    });
+
+    it('Stage 2: passes at exactly 100% boiled', () => {
+      const almost = { ...atStage(2), boilProgress: 100 - STAGE2_BOIL_RATE_PER_SEC * 0.1 };
+      expect(stepGame(almost, { holdAction: true }, 0.1).stage).toBe(3);
+      expect(stepGame(almost, { holdAction: true }, 0.09).stage).toBe(2);
+    });
+
+    it('Stage 3: the warden sees the kettle at exactly the limit', () => {
+      const open = { ...atStage(3), stageElapsed: STAGE3_WARDEN_CHECKS[0]!.openStart };
+      expect(stepGame(open, {}, STAGE3_DOOR_EXPOSED_FAIL_SECONDS - 0.01).status).toBe('playing');
+      expect(stepGame(open, {}, STAGE3_DOOR_EXPOSED_FAIL_SECONDS).titleId).toBe('confiscated');
+    });
+
+    it('Stage 1: creaky tiles can fill the noise meter, and the plug needs all 3 items', () => {
       // Stepping on creaky tile pushes noise to 100 -> confiscated
       let noisy = createInitialState();
       const creak = STAGE1_CREAKY_TILES[0]!;
@@ -212,7 +325,7 @@ describe('Maggi at 2 AM — pure hostel mission logic', () => {
       }
       expect(safe.status).toBe('playing');
 
-      // Ignoring 3 hostel mates causes shouts -> noise hits 100 -> loss
+      // One shout when it is already loud -> noise hits 100 -> loss
       let loud = createInitialState();
       loud.stage = 3;
       loud.stageTimeRemaining = STAGE_DURATIONS[3];

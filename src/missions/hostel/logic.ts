@@ -52,6 +52,7 @@ export interface StageEvent {
     | 'warden_door_closed'
     | 'mate_spawned'
     | 'mate_fed'
+    | 'clatter'
     | 'mate_shouted';
   label?: string;
   slotIndex?: number;
@@ -111,7 +112,6 @@ export interface HostelGameState {
   matesFed: number;
   nextMateId: number;
   nextMateSpawnAt: number;
-  lastWardenCheckIndex: number;
 
   // Events emitted during the latest step() for scene visual/audio feedback
   events: StageEvent[];
@@ -120,7 +120,7 @@ export interface HostelGameState {
 export const STAGE_DURATIONS: Record<StageNumber, number> = {
   1: 35,
   2: 45,
-  3: 40,
+  3: 54,
 };
 
 export const CANVAS_WIDTH = 960;
@@ -162,15 +162,19 @@ export const STAGE1_CREAK_NOISE_PER_SEC = 28;
 export const STAGE1_PICKUP_NOISE = 3;
 export const STAGE1_NOISE_DECAY_PER_SEC = 10;
 
-export const STAGE2_BOIL_RATE_PER_SEC = 3.78;
+export const STAGE2_BOIL_RATE_PER_SEC = 4;
+/** In Demo Mode the water is already warm, so the stage takes about 30 seconds. */
+export const DEMO_BOIL_START = 24;
 export const STAGE2_HEAT_NOISE_PER_SEC = 5.2;
 export const STAGE2_WHISTLE_NOISE_PER_SEC = 62;
 export const STAGE2_WHISTLE_FAIL_SECONDS = 0.45;
 export const STAGE2_NOISE_DECAY_PER_SEC = 12;
 
-export const STAGE3_NOISE_DECAY_PER_SEC = 7.5;
+export const STAGE3_NOISE_DECAY_PER_SEC = 3;
 export const STAGE3_FEED_NOISE = 1.5;
 export const STAGE3_SHOUT_NOISE = 34;
+/** Holding out a bite where nobody is waiting. */
+export const STAGE3_CLATTER_NOISE = 6;
 export const STAGE3_DOOR_EXPOSED_FAIL_SECONDS = 0.2;
 export const STAGE3_MIN_WARDEN_WARNING_SECONDS = 1.0;
 
@@ -181,14 +185,14 @@ export interface PatrolWindow {
 }
 
 /**
- * Deterministic warden corridor patrol windows across Stage 2 (0..45s).
- * Total near-danger time = 12.0s; safe 'far' time = 26.7s; 'approaching' time = 6.3s.
+ * When the warden walks past in Stage 2.
+ * Boiling takes 25 s. Someone who stops at every first footstep and is a second late to start again
+ * still finishes in time, and someone who boils until the last moment can't finish before about 34 s.
  */
 export const STAGE2_PATROL_WINDOWS: readonly PatrolWindow[] = [
-  { approachingStart: 6.0, nearStart: 7.8, nearEnd: 10.6 },
-  { approachingStart: 16.6, nearStart: 18.2, nearEnd: 21.2 },
-  { approachingStart: 27.2, nearStart: 28.7, nearEnd: 31.9 },
-  { approachingStart: 37.9, nearStart: 39.3, nearEnd: 42.3 },
+  { approachingStart: 6.7, nearStart: 8.3, nearEnd: 11.9 },
+  { approachingStart: 18.7, nearStart: 20.3, nearEnd: 23.9 },
+  { approachingStart: 30.2, nearStart: 31.8, nearEnd: 35.4 },
 ];
 
 export interface WardenDoorCheck {
@@ -197,16 +201,23 @@ export interface WardenDoorCheck {
   openEnd: number;
 }
 
-/**
- * Deterministic warden door checks across Stage 3 (0..40s).
- * Every check gives strictly >= 1.4s of warning before the door opens (requirement >= 1.0s).
- */
+/** When the warden opens the door in Stage 3. The warnings get shorter, but never under a second. */
 export const STAGE3_WARDEN_CHECKS: readonly WardenDoorCheck[] = [
-  { warningStart: 6.5, openStart: 8.3, openEnd: 10.5 },
-  { warningStart: 16.0, openStart: 17.6, openEnd: 20.0 },
-  { warningStart: 25.5, openStart: 27.0, openEnd: 29.4 },
-  { warningStart: 34.5, openStart: 35.9, openEnd: 38.3 },
+  { warningStart: 7.0, openStart: 8.6, openEnd: 10.6 },
+  { warningStart: 16.0, openStart: 17.5, openEnd: 19.7 },
+  { warningStart: 25.0, openStart: 26.4, openEnd: 28.8 },
+  { warningStart: 33.5, openStart: 34.8, openEnd: 37.2 },
+  { warningStart: 41.0, openStart: 42.2, openEnd: 44.6 },
+  { warningStart: 48.0, openStart: 49.2, openEnd: 51.6 },
 ];
+
+/** How often hungry mates turn up in Stage 3, and how long they wait. Each row starts at `from` seconds. */
+export const STAGE3_CROWD: readonly { from: number; every: number; patience: number }[] = [
+  { from: 0, every: 2.9, patience: 5 },
+  { from: 18, every: 2.3, patience: 4.2 },
+  { from: 36, every: 1.6, patience: 3.3 },
+];
+const MOST_MATES = 4;
 
 const MATE_LINES = [
   'Bro is that Maggi??',
@@ -247,9 +258,9 @@ export function createStage1Items(): Stage1Item[] {
   ];
 }
 
-export function createInitialState(options: { isDemo?: boolean } = {}): HostelGameState {
+export function createInitialState(options: { isDemo?: boolean; startStage?: StageNumber } = {}): HostelGameState {
   const isDemo = Boolean(options.isDemo);
-  const startStage: StageNumber = isDemo ? 2 : 1;
+  const startStage = options.startStage ?? (isDemo ? 2 : 1);
 
   return {
     isDemo,
@@ -273,7 +284,7 @@ export function createInitialState(options: { isDemo?: boolean } = {}): HostelGa
     items: createStage1Items(),
     plugReady: false,
 
-    boilProgress: 0,
+    boilProgress: isDemo ? DEMO_BOIL_START : 0,
     isHeating: false,
     wardenPatrolPhase: 'far',
     wardenProximity: 0,
@@ -287,7 +298,6 @@ export function createInitialState(options: { isDemo?: boolean } = {}): HostelGa
     matesFed: 0,
     nextMateId: 1,
     nextMateSpawnAt: 2.0,
-    lastWardenCheckIndex: -1,
 
     events: [],
   };
@@ -400,7 +410,6 @@ function advanceStage(state: HostelGameState, nextStage: StageNumber): void {
   state.wardenDoorPhaseRemaining = 0;
   state.mates = [];
   state.nextMateSpawnAt = 2.0;
-  state.lastWardenCheckIndex = -1;
 }
 
 function resolveStage1Movement(
@@ -591,7 +600,6 @@ function stepStage3(state: HostelGameState, input: StepInput, dt: number): Hoste
 
   if (door.phase !== prevDoorPhase) {
     if (door.phase === 'warning') {
-      state.lastWardenCheckIndex = door.checkIndex;
       state.events.push({ type: 'warden_warning' });
     } else if (door.phase === 'open') {
       state.events.push({ type: 'warden_door_open' });
@@ -636,17 +644,22 @@ function stepStage3(state: HostelGameState, input: StepInput, dt: number): Hoste
         slotIndex: fedMate.slotIndex,
         label: reply,
       });
+    } else {
+      applyNoiseDelta(state, STAGE3_CLATTER_NOISE);
+      state.events.push({ type: 'clatter', slotIndex: input.feedSlot });
     }
   }
+
+  const crowd = STAGE3_CROWD.filter(({ from }) => state.stageElapsed >= from).at(-1)!;
 
   // Spawn hungry hostel mates on a fair, escalating deterministic rhythm
   // Don't spawn right while door is open so players aren't ambushed mid-hide
   if (door.phase !== 'open' && state.stageElapsed >= state.nextMateSpawnAt) {
     const occupied = new Set(state.mates.map((m) => m.slotIndex));
     const freeSlots = ([0, 1, 2, 3] as const).filter((s) => !occupied.has(s));
-    if (freeSlots.length > 0 && state.mates.length < 3) {
+    if (freeSlots.length > 0 && state.mates.length < MOST_MATES) {
       const chosenSlot = freeSlots[(state.nextMateId - 1) % freeSlots.length]!;
-      const maxPatience = state.stageElapsed > 22 ? 4.4 : 5.2;
+      const maxPatience = crowd.patience;
       const line = MATE_LINES[(state.nextMateId - 1) % MATE_LINES.length]!;
       state.mates.push({
         id: state.nextMateId,
@@ -662,8 +675,7 @@ function stepStage3(state: HostelGameState, input: StepInput, dt: number): Hoste
       });
       state.nextMateId += 1;
     }
-    const interval = state.stageElapsed > 24 ? 2.4 : state.stageElapsed > 12 ? 2.8 : 3.2;
-    state.nextMateSpawnAt = state.stageElapsed + interval;
+    state.nextMateSpawnAt = state.stageElapsed + crowd.every;
   }
 
   // Tick mate patience (mates pause their countdown while warden door is open)
