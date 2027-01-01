@@ -426,22 +426,25 @@ DoodleNet doesn't know samosas, so **a triangle is a samosa**. A dash, or any ob
 
 **Idea:** You're hungry, it's 2 AM, and the warden hears everything.
 
-**Controls:** Arrow keys or thumbstick to move. Hold Space or the button to cook or hide.
+**Controls:** arrow keys, WASD or an on-screen thumbstick to tiptoe. Hold Space or the button to boil and to hide. Tap a mate or press 1 to 4 to share a bite.
 
 | Stage | Time | What happens |
 |---|---|---|
-| 1 | 35 s | Tiptoe around the dark room for the kettle, Maggi and water. Creaky tiles make noise. |
-| 2 | 45 s | Hold to heat the kettle. Release when footsteps get close, or the whistle gives you away. |
-| 3, boss | 40 s | Hostel mates smell it. Tap to give each a bite before they shout, and hold to hide the kettle when the warden opens the door. |
+| 1 | 35 s | Tiptoe around the dark room for the kettle, Maggi and water, then carry them to the plug. Creaky tiles make noise. |
+| 2 | 45 s | Hold to boil. A radar shows the warden in the corridor. Let go at the footsteps, or the whistle gives you away. |
+| 3, boss | 54 s | Hostel mates smell it. Give each a bite before they shout, and hold to hide the kettle when the warden knocks. Last until the time is over. |
 
-- **Noise:** runs from 0 to 100 and drops slowly when you're quiet.
-- **Footsteps:** show them on screen as well as playing the sound, since many people play on mute.
-- **Lose if:** noise reaches 100, the warden sees the kettle, or time runs out.
-- **Score:** 1000 minus 5 for each point of your highest noise level.
+- **The room:** seen from a corner, with furniture that has height. The player is their own Avatar.
+- **Noise:** runs from 0 to 100, drops when you're quiet, and carries on into the next stage. Each shout adds 34. Offering a bite where nobody is waiting adds 6.
+- **Footsteps and knocks:** shown on screen as well as by sound, since many people play on mute.
+- **Stage 3 gets busier:** mates turn up every 2.9 seconds at first and every 1.6 seconds at the end, and wait less and less.
+- **Length:** someone who boils until the last moment still takes over 100 seconds, and the three times add up to 134.
+- **Lose if:** noise reaches 100, the warden hears the whistle or sees the kettle, or time runs out in stage 1 or 2.
+- **Score:** 1000 minus 5 for each point of your highest noise level. A loss scores 0.
 - **Card:** The Warden, "Whose kettle is this?"
 - **Titles:** 2 AM Masterchef (win), Kettle Confiscated (caught), Slept Hungry (out of time).
-- **Demo stage:** 2
-- **Also test:** the warden always gives at least 1 second of warning.
+- **Demo stage:** 2, with water that is already warm, so it takes about 30 seconds
+- **Also test:** the warden always gives at least 1 second of warning, and stopping at every footstep still wins stage 2.
 
 ### 5.9 Ground – Match Day
 
