@@ -3,10 +3,10 @@ import { TnpScene } from './scene';
 
 const tnp: MissionInfo = {
   id: 'tnp',
-  name: 'Survive the HR Interview',
+  name: 'Placement Day',
   status: 'playable',
   howToPlay:
-    'Answer with 1, 2, 3 or a tap before you run out of Confidence. In the group discussion, press Space or tap to speak.',
+    'Walk with arrows, WASD or the thumbstick, and be at each round before your name is called. Space or the button to act, and 1, 2, 3 or a tap to answer.',
   demoStage: 3,
   card: {
     name: 'The HR',

@@ -83,7 +83,7 @@ Fill in the names. If there are fewer owners than Missions, take them from the t
 | 2 | APJ: Which APJ? | `apj` | |
 | 3 | DoD: Draw to Survive | `dod` | |
 | 4 | Canteen: The Last Samosa | `canteen` | |
-| 5 | TnP: Survive the HR Interview | `tnp` | |
+| 5 | TnP: Placement Day | `tnp` | |
 | 6 | Blocks: Escape the Attendance Police | `blocks` | |
 | 7 | Society: The Deadline Is Tomorrow | `society` | |
 | 8 | Hostel: Maggi at 2 AM | `hostel` | |
@@ -349,27 +349,33 @@ DoodleNet doesn't know samosas, so **a triangle is a samosa**. A dash, or any ob
 - **Demo stage:** 3
 - **Also test:** switching tickets never sends food to the wrong tray.
 
-### 5.5 TnP – Survive the HR Interview
+### 5.5 TnP – Placement Day
 
-**Idea:** One job, three rounds, and an HR who asks impossible questions.
+**Idea:** one job, three rounds, and a real office to cross between them. Be there when your name is called.
 
-**Controls:** 1/2/3 or tap an answer. Space or tap to speak in stage 2.
+**Controls:** arrow keys or WASD, or an on-screen thumbstick. Enter a round, take the ID card or drink chai (Space or the button). 1/2/3 or tap to answer. Space or tap to speak in the group discussion.
 
-| Stage | Time | What happens |
+| Stage | Name called at | What happens |
 |---|---|---|
-| 1 | 40 s | **Resume round.** 4 questions about things you clearly made up. |
-| 2 | 40 s | **Group discussion.** Everyone talks at once. Press only in the gaps, and make 4 points. |
-| 3, boss | 45 s | **HR round.** 4 absurd questions, and the HR's mood changes which answer works. |
+| 1 | 32 s | Go up to the clerk for your ID card and come back down. **Resume round** in cubicle 2: 2 questions about things you clearly made up. |
+| 2 | 63 s | Walk to the conference room. **Group discussion:** everyone talks at once. Speak only in the gaps, and make 3 points. |
+| 3, boss | 92 s | Walk to the corner office. **HR round:** 3 absurd questions, and the HR's mood changes which answer works. |
 
-- **Confidence:** starts at 3 and carries through all stages. A bad answer or interrupting someone costs 1.
-- **Lose if:** Confidence reaches 0, or you miss a stage's target.
-- **Every answer gets a funny reaction,** including the right ones. That's the whole Mission, so spend your time on the writing.
-- **Questions:** keep them in a separate `questions.ts` so anyone can suggest more. Write at least 10 for each question round and pick at random.
-- **Score:** 400 for winning, plus 200 per Confidence left.
+- **The office, ground floor:** interview cubicles on both sides of the entrance. Then Office 1 (Placements) and Office 2 (Coordinator) on the left, and the stairs on the right. At the end, the corner office on the left and the conference room on the right.
+- **The office, first floor:** staff cabins on the left, a big empty room opposite, and the ID card clerk straight ahead.
+- **Names:** invented people and room titles only. Never use a real staff member, student or company.
+- **Confidence:** starts at 3 and carries through all stages. A bad answer, interrupting someone, or missing your call costs 1.
+- **Chai:** in the big empty room. It gives back 1 Confidence, never above 3. One glass a day, and the stall closes before the last round.
+- **People in the corridors:** step into their circle and they talk for 3 seconds. There is always a way around, and the arrows show it.
+- **Finding the way:** arrows on the floor, a small map, and a sign that points at the next place.
+- **Length:** a round can't start before its call, so rushing never wins in under 100 seconds. The last calls are at 42, 76 and 116 seconds, so no win is over 150. After a slow round the next call waits a little, so there is time to walk.
+- **Lose if:** Confidence reaches 0, you miss the last call, or you make fewer than 3 points in the discussion.
+- **Every answer gets a funny reaction,** including the right ones. The jokes are in `questions.ts`, with at least 10 questions for each round, picked at random. What people in the corridors say is in `chatters.ts` and `people.ts`.
+- **Score:** 400 for winning, plus 200 per Confidence left. A loss gives 100 for each stage passed.
 - **Card:** The HR, "Where do you see yourself in five minutes?"
 - **Titles:** Placed at Last (win), We'll Get Back to You (lost to HR), Skilled in MS Word (lost earlier).
-- **Demo stage:** 3
-- **Also test:** every question has at least one good answer, and none repeats in one run.
+- **Demo stage:** 3, starting just outside the corner office
+- **Also test:** every place can be reached, every circle can be avoided, the arrows never lead through a wall, every question has a good answer, and none repeats in one run.
 
 ### 5.6 Blocks – Escape the Attendance Police
 
