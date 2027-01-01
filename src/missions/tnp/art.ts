@@ -1,9 +1,7 @@
-// All the pictures. Your Mission doesn't need a file like this: you can load image files in preload() instead.
-// These are drawn in code, once each, at twice their size so they stay sharp.
+// The HR, close up. She is drawn in code, once for each face, at twice her size so she stays sharp.
 
 import { COLOURS, FONTS, css } from '../../core/look';
 import { makeInkPicture, type Ink } from '../../core/picture';
-import { SCREEN } from '../../core/screen';
 import type { Mood } from './questions';
 
 export type HrFace = Mood | 'neutral' | 'happy' | 'shocked';
@@ -17,26 +15,11 @@ const HR_SKIN = '#d99a6c';
 const BLAZER = css(COLOURS.sign);
 const LAPELS = '#1c6f8c';
 
-/** The people at the table. The first is the player. */
-const STUDENTS = [
-  { shirt: '#ffffff', skin: '#e0a878', hair: '#2b1a10', style: 'messy' },
-  { shirt: '#ff7a5a', skin: '#c98a5e', hair: '#1d1238', style: 'spiky' },
-  { shirt: '#5ac8ff', skin: '#e8b48c', hair: '#4a2c17', style: 'flat' },
-  { shirt: '#8be35a', skin: '#b87a50', hair: '#1d1238', style: 'long' },
-  { shirt: '#30343f', skin: '#dca37a', hair: '#5a3a1e', style: 'slick' },
-] as const;
-type Student = (typeof STUDENTS)[number];
-
-/** Makes every picture. Pictures that already exist are kept, so retries are quick. */
-export function makeArt(scene: Phaser.Scene): void {
-  draw(scene, 'tnp-office', SCREEN.width, 320, paintOffice);
-  draw(scene, 'tnp-desk', SCREEN.width, 56, paintDesk);
+/** Makes the HR's faces. Pictures that already exist are kept, so retries are quick. */
+export function makeFaces(scene: Phaser.Scene): void {
   for (const face of Object.keys(FACES) as HrFace[]) {
     draw(scene, `tnp-hr-${face}`, 220, 220, (ink) => paintHr(ink, FACES[face]));
   }
-  STUDENTS.forEach((student, index) => {
-    draw(scene, `tnp-student-${index}`, 120, 170, (ink) => paintStudent(ink, student, index === 0));
-  });
 }
 
 function draw(scene: Phaser.Scene, name: string, width: number, height: number, paint: (ink: Ink) => void): void {
@@ -83,51 +66,6 @@ function words(ink: Ink, colour: string, size: number, x: number, y: number, ...
   ink.font = `${size}px ${FONTS.body}`;
   ink.textAlign = 'center';
   lines.forEach((line, index) => ink.fillText(line, x, y + index * size * 1.25));
-}
-
-function paintOffice(ink: Ink): void {
-  const [wood, darkWood] = ['#b9793f', '#7d4a25'];
-  const wall = ink.createLinearGradient(0, 0, 0, 270);
-  wall.addColorStop(0, '#f6dcae');
-  wall.addColorStop(1, '#e8b67c');
-  ink.fillStyle = wall;
-  ink.fillRect(0, 0, SCREEN.width, 320);
-  // Afternoon light, leaning in from the window.
-  for (let x = -200; x < SCREEN.width; x += 160) {
-    shape(ink, 'rgba(255,245,220,.22)', [x, 320], [x + 70, 320], [x + 190, 0], [x + 120, 0]);
-  }
-  box(ink, wood, 0, 238, SCREEN.width, 30);
-
-  // A window with a view of a career.
-  box(ink, wood, 336, 62, 218, 142, 8);
-  const sky = ink.createLinearGradient(0, 72, 0, 194);
-  sky.addColorStop(0, '#7cc9dc');
-  sky.addColorStop(1, '#fbe3b0');
-  ink.fillStyle = sky;
-  ink.fillRect(346, 72, 198, 122);
-  oval(ink, '#fff3c4', 506, 104, 34, 34);
-  for (const [x, height] of [[352, 60], [384, 88], [418, 48], [454, 74], [490, 40], [514, 66]] as const) {
-    box(ink, '#4f8f9b', x, 194 - height, 28, height);
-    for (let y = 202 - height; y < 186; y += 14) {
-      for (const across of [5, 16]) box(ink, '#fff0bd', x + across, y, 6, 6, 1);
-    }
-  }
-  box(ink, wood, 441, 66, 7, 132);
-
-  box(ink, darkWood, 598, 66, 164, 108, 8);
-  box(ink, css(COLOURS.sign), 604, 72, 152, 96, 5);
-  words(ink, css(COLOURS.yellow), 17, 680, 100, 'TEAMWORK');
-  words(ink, css(COLOURS.cream), 13, 680, 126, 'Blaming others,', 'together.');
-
-  box(ink, darkWood, 24, 62, 82, 66, 6);
-  box(ink, css(COLOURS.cream), 31, 69, 68, 52, 3);
-  words(ink, css(COLOURS.deep), 10, 65, 88, 'BEST HR', '(given by', 'myself)');
-}
-
-function paintDesk(ink: Ink): void {
-  box(ink, '#c98a4b', 0, 0, SCREEN.width, 14);
-  box(ink, '#8f5930', 0, 14, SCREEN.width, 42);
-  box(ink, 'rgba(0,0,0,.18)', 0, 14, SCREEN.width, 5);
 }
 
 interface Face {
@@ -206,42 +144,5 @@ function paintMouth(ink: Ink, mouth: Face['mouth']): void {
     for (let x = 92; x < 134; x += 6) curve(ink, '#c9ccd6', 1, x, 119, x, 133);
     curve(ink, lips, 3, 86, 119, 134, 119, 1);
     curve(ink, lips, 3, 86, 130, 134, 130, 12);
-  }
-}
-
-function paintStudent(ink: Ink, { shirt, skin, hair, style }: Student, isPlayer: boolean): void {
-  if (style === 'long') box(ink, hair, 24, 26, 72, 92, 30);
-  shape(ink, shirt, [8, 170], [16, 124], [46, 108], [74, 108], [104, 124], [112, 170]);
-  box(ink, skin, 50, 94, 20, 22, 6);
-  oval(ink, skin, 60, 64, 66, 74);
-  paintHair(ink, hair, style);
-
-  for (const x of [47, 73]) {
-    oval(ink, '#ffffff', x, 64, 16, isPlayer ? 18 : 13);
-    oval(ink, INK, x + (isPlayer ? -3 : 2), 65, 7, 8);
-    curve(ink, hair, 3, x - 8, isPlayer ? 50 : 53, x + 8, isPlayer ? 48 : 53, -2);
-  }
-  if (isPlayer) {
-    // Dad's tie, and one honest drop of sweat.
-    curve(ink, INK, 3, 52, 86, 70, 86, -5);
-    shape(ink, '#d93a4f', [50, 108], [70, 108], [66, 120], [78, 166], [60, 170], [42, 166], [54, 120]);
-    shape(ink, '#7fd4ff', [96, 38], [102, 52], [96, 58], [90, 52]);
-  } else {
-    oval(ink, '#5a1524', 60, 84, 24, 16);
-    box(ink, '#ffffff', 52, 77, 16, 4, 2);
-  }
-}
-
-function paintHair(ink: Ink, hair: string, style: Student['style']): void {
-  if (style === 'spiky') {
-    shape(ink, hair, [26, 52], [24, 22], [38, 32], [44, 10], [58, 26], [72, 8], [80, 30], [96, 20], [94, 52], [76, 38], [44, 38]);
-  } else if (style === 'slick') {
-    shape(ink, hair, [26, 54], [30, 26], [60, 16], [92, 28], [94, 54], [84, 36], [40, 36]);
-    curve(ink, '#ffffff55', 3, 44, 28, 76, 28, -6);
-  } else {
-    shape(ink, hair, [26, 56], [30, 28], [60, 18], [90, 28], [94, 56], [80, 42], [40, 42]);
-    if (style === 'messy') {
-      shape(ink, hair, [48, 24], [40, 6], [58, 18], [66, 4], [70, 20], [84, 12], [80, 30]);
-    }
   }
 }

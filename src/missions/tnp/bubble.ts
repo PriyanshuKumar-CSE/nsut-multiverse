@@ -49,6 +49,19 @@ export class Bubble {
     return this;
   }
 
+  /** Keeps it still on the screen while the camera moves, this far in front. */
+  onGlass(depth: number): this {
+    this.#box.setScrollFactor(0);
+    this.text.setScrollFactor(0);
+    return this.inFront(depth);
+  }
+
+  inFront(depth: number): this {
+    this.#box.setDepth(depth);
+    this.text.setDepth(depth);
+    return this;
+  }
+
   /** Makes it a button. */
   onPress(action: () => void): this {
     const area = new Phaser.Geom.Rectangle(-this.#width / 2, -this.#height / 2, this.#width, this.#height);

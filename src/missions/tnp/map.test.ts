@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { AFTER_STAIRS, CHAI, CLERK, DEMO_START, ENTRANCE, ROOMS, ROUND_PLACES, STAIRS, fits, isOnStairs, pathTo, walkingDistance } from './map';
+
+describe('the office', () => {
+  it('has room to stand at every place that matters', () => {
+    for (const place of [ENTRANCE, CLERK, CHAI, DEMO_START, ...Object.values(ROUND_PLACES).map(({ stand }) => stand)]) {
+      expect(fits(place.floor, place), JSON.stringify(place)).toBe(true);
+    }
+    for (const floor of [0, 1] as const) expect(fits(floor, AFTER_STAIRS)).toBe(true);
+  });
+
+  it('lets the player reach all of them', () => {
+    for (const place of [ENTRANCE, DEMO_START, ...Object.values(ROUND_PLACES).map(({ stand }) => stand)]) {
+      expect(walkingDistance({ floor: 0, ...AFTER_STAIRS }, place)).toBeLessThan(2500);
+    }
+    for (const place of [CLERK, CHAI]) expect(walkingDistance({ floor: 1, ...AFTER_STAIRS }, place)).toBeLessThan(2500);
+  });
+
+  it('has a way into every room with a door', () => {
+    for (const { door, floor, sign } of ROOMS) {
+      if (door) expect(walkingDistance({ floor, ...AFTER_STAIRS }, door), sign).toBeLessThan(2500);
+    }
+  });
+
+  it('only lets people onto the stairs from the front, and puts them back in front', () => {
+    expect(isOnStairs({ x: (STAIRS.left + STAIRS.right) / 2, y: STAIRS.bottom })).toBe(true);
+    expect(isOnStairs(AFTER_STAIRS)).toBe(false);
+    expect(fits(0, { x: STAIRS.left - 2, y: STAIRS.bottom - 20 })).toBe(false);
+  });
+
+  it('never leads over the stairs to somewhere on the same floor', () => {
+    for (const place of [ROUND_PLACES[1].stand, ROUND_PLACES[2].stand]) {
+      const path = pathTo({ floor: 0, ...AFTER_STAIRS }, place, 200);
+      expect(path.at(-1)).toEqual(place);
+      expect(path.filter(isOnStairs)).toEqual([]);
+    }
+  });
+
+  it('leads to the stairs when the goal is on the other floor', () => {
+    const path = pathTo(ENTRANCE, CLERK, 200);
+    expect(path.length).toBeGreaterThan(20);
+    for (const spot of path) expect(fits(0, spot)).toBe(true);
+    expect(path.at(-1)!.x).toBe(AFTER_STAIRS.x);
+  });
+});
